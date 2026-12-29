@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IMC uShield — Ad &amp; Tracker Blocker</title>
+<style>
+  :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#3b4645; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--iron-dd); color: var(--cream); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; padding: 24px 20px 40px; }
+  .wrap { max-width: 820px; margin: 0 auto; display: grid; gap: 16px; }
+  .hero { background: var(--iron-d); border: 1px solid #2e3838; border-top: 4px solid var(--aqua); border-radius: 12px; padding: 22px 24px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .hero.off { border-top-color: #556060; }
+  .power { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--aqua); background: rgba(79,187,188,.14); color: var(--aqua); display: grid; place-items: center; font: 800 13px "Segoe UI", sans-serif; letter-spacing: 1px; flex-shrink: 0; }
+  .hero.off .power { border-color: #556060; background: transparent; color: #7f8a86; }
+  .stats { display: flex; gap: 28px; flex-wrap: wrap; flex: 1; }
+  .stat { display: grid; gap: 2px; }
+  .num { font-size: 28px; font-weight: 800; color: var(--cream); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
+  .card { background: var(--iron-d); border: 1px solid #2e3838; border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--aqua); display: flex; justify-content: space-between; align-items: center; }
+  .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+  .litem { background: var(--iron-dd); border-radius: 6px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .litem .cnt { color: var(--aqua); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .log { max-height: 300px; overflow-y: auto; display: grid; gap: 3px; font-family: Consolas, monospace; font-size: 11.5px; }
+  .lrow { background: var(--iron-dd); padding: 4px 8px; border-left: 2.5px solid var(--rust); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
+  .empty { color: var(--muted); padding: 12px 0; text-align: center; font-size: 12px; }
+  button.refresh { background: var(--aqua); color: #111616; border: 0; border-radius: 6px; padding: 6px 12px; font: 700 11px "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: .6px; cursor: pointer; }
+  button.refresh:hover { filter: brightness(1.1); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero" id="hero">
+    <div class="power" id="power">ON</div>
+    <div class="stats">
+      <div class="stat"><span class="num" id="blockedNum">0</span><span class="lbl">Blocked This Session</span></div>
+      <div class="stat"><span class="num" id="rulesNum">0</span><span class="lbl">Active Filter Rules</span></div>
+      <div class="stat"><span class="num" id="listsNum">0</span><span class="lbl">Lists Active</span></div>
+    </div>
+    <button class="refresh" type="button" onclick="location.reload()">Refresh Log</button>
+  </div>
+
+  <div class="card">
+    <h2><span>Filter Lists (EasyList / EasyPrivacy / uBlock)</span><span id="updatedLbl" style="color:#9aa39f;font-weight:400;text-transform:none;letter-spacing:0"></span></h2>
+    <div class="lists" id="lists"></div>
+  </div>
+
+  <div class="card">
+    <h2><span>Recent Blocked Requests (Logger)</span><span id="logCnt">0</span></h2>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+<script>
+(function () {
+  const DATA = /*__ADBLOCK_DATA__*/{"enabled":true,"blocked":0,"rules":0,"updated":"","lists":[],"recent":[]};
+  const hero = document.getElementById('hero');
+  const power = document.getElementById('power');
+  if (!DATA.enabled) { hero.classList.add('off'); power.textContent = 'OFF'; }
+  document.getElementById('blockedNum').textContent = (DATA.blocked || 0).toLocaleString();
+  document.getElementById('rulesNum').textContent = (DATA.rules || 0).toLocaleString();
+  document.getElementById('listsNum').textContent = String((DATA.lists || []).filter((l) => l.enabled).length);
+  document.getElementById('updatedLbl').textContent = DATA.updated || '';
+
+  const lists = document.getElementById('lists');
+  for (const l of (DATA.lists || [])) {
+    const d = document.createElement('div');
+    d.className = 'litem';
+    const n = document.createElement('span');
+    n.textContent = l.name;
+    const c = document.createElement('span');
+    c.className = 'cnt';
+    c.textContent = l.enabled ? ((l.rules || 0).toLocaleString() + ' rules') : 'Paused';
+    d.append(n, c);
+    lists.appendChild(d);
+  }
+
+  const log = document.getElementById('log');
+  const recent = DATA.recent || [];
+  document.getElementById('logCnt').textContent = String(recent.length);
+  if (!recent.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = 'No blocked requests yet this session — browse any site and click Refresh Log.';
+    log.appendChild(e);
+  } else {
+    for (const u of recent) {
+      const r = document.createElement('div');
+      r.className = 'lrow';
+      r.textContent = u;
+      r.title = u;
+      log.appendChild(r);
+    }
+  }
+})();
+</script>
+</body>
+</html>

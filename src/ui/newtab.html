@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Tab</title>
+<style>
+  :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --cream:#E2DAC2; --muted:#9aa39f; --line:#3b4645; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: radial-gradient(circle at 50% 25%, #232d2d 0%, #141919 72%); color: var(--cream); font: 13px/1.35 "Segoe UI", system-ui, sans-serif; }
+  .wrap { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding: 32px 24px 56px; }
+  .brand { font-size: 13px; font-weight: 700; letter-spacing: 4px; color: var(--aqua); text-transform: uppercase; opacity: .9; }
+  .search-box { width: 100%; max-width: 620px; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; background: var(--iron-d); border: 1.5px solid var(--line); border-radius: 999px; box-shadow: 0 12px 36px rgba(0,0,0,.38); }
+  .search-box:focus-within { border-color: var(--aqua); }
+  .eng { height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(79,187,188,.14); color: var(--aqua); font: 700 11px/26px "Segoe UI", system-ui, sans-serif; letter-spacing: .5px; flex-shrink: 0; }
+  .search-box input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--cream); font: 15px "Segoe UI", system-ui, sans-serif; }
+  .go { height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--aqua); color: #111616; font: 700 12px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+  .go:hover { filter: brightness(1.1); }
+  .grid { width: 100%; max-width: 680px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .tile { background: rgba(26,32,32,.86); border: 1px solid #2e3838; border-radius: 12px; padding: 16px 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 9px; text-decoration: none; color: var(--cream); transition: transform .12s, border-color .12s, background .12s; min-width: 0; }
+  .tile:hover { transform: translateY(-2px); border-color: var(--aqua); background: #232c2c; }
+  .icon-wrap { width: 42px; height: 42px; border-radius: 10px; background: #141919; border: 1px solid #303a3a; display: grid; place-items: center; font: 700 17px "Segoe UI", system-ui, sans-serif; color: var(--aqua); overflow: hidden; }
+  .icon-wrap img { width: 28px; height: 28px; object-fit: contain; display: block; }
+  .t-label { width: 100%; text-align: center; font-size: 11.5px; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-host { width: 100%; text-align: center; font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">IMC SafeBrowse</div>
+  <form class="search-box" id="form">
+    <span class="eng" id="engBadge">DuckDuckGo</span>
+    <input id="q" type="text" placeholder="Search the web or type a URL..." autocomplete="off" autofocus>
+    <button class="go" type="submit">Search</button>
+  </form>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+(function () {
+  const DATA = /*__NEWTAB_DATA__*/{"engine":"duckduckgo","engineName":"DuckDuckGo","searchUrl":"https://duckduckgo.com/?q=","sites":[]};
+  document.getElementById('engBadge').textContent = DATA.engineName || 'DuckDuckGo';
+  document.getElementById('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = (document.getElementById('q').value || '').trim();
+    if (!raw) return;
+    if (/^https?:\/\//i.test(raw)) {
+      window.location.href = raw;
+    } else if (raw.includes('.') && !raw.includes(' ')) {
+      window.location.href = 'https://' + raw;
+    } else {
+      window.location.href = (DATA.searchUrl || 'https://duckduckgo.com/?q=') + encodeURIComponent(raw);
+    }
+  });
+  const grid = document.getElementById('grid');
+  for (const s of (DATA.sites || []).slice(0, 10)) {
+    const a = document.createElement('a');
+    a.className = 'tile';
+    a.href = s.url;
+    const iw = document.createElement('div');
+    iw.className = 'icon-wrap';
+    const img = document.createElement('img');
+    img.src = 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(s.host);
+    img.alt = '';
+    img.addEventListener('error', () => {
+      img.remove();
+      iw.textContent = (s.host || '?').charAt(0).toUpperCase();
+    });
+    iw.appendChild(img);
+    const lbl = document.createElement('span');
+    lbl.className = 't-label';
+    lbl.textContent = s.title || s.host;
+    lbl.title = s.url;
+    const h = document.createElement('span');
+    h.className = 't-host';
+    h.textContent = s.host;
+    a.append(iw, lbl, h);
+    grid.appendChild(a);
+  }
+})();
+</script>
+</body>
+</html>

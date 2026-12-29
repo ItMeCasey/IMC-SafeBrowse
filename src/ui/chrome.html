@@ -6,12 +6,49 @@
 <style>
   :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#46504f; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { height: 112px; overflow: hidden; background: var(--iron-d); color: var(--cream); font: 12.5px/1.2 "Segoe UI", system-ui, sans-serif; user-select: none; }
-  .tabs { height: 38px; display: flex; align-items: flex-end; gap: 4px; padding: 6px 8px 0; background: var(--iron-dd); border-bottom: 1px solid #2b3535; overflow-x: auto; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tab { height: 31px; min-width: 110px; max-width: 210px; flex: 1; display: flex; align-items: center; gap: 6px; padding: 0 7px 0 9px; background: var(--iron-d); border: 1px solid #2e3838; border-bottom: 0; border-radius: 7px 7px 0 0; cursor: pointer; color: var(--muted); }
-  .tab.active { background: var(--iron); color: var(--cream); border-color: var(--line); }
-  .tab.shielded { border-top: 2px solid var(--rust); }
+  html, body { height: 100%; overflow: hidden; background: var(--iron-d); color: var(--cream); font: 12.5px/1.2 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  .tabs { height: 38px; display: flex; align-items: flex-end; gap: 4px; padding: 6px 0 0 8px; background: var(--iron-dd); border-bottom: 1px solid #2b3535; overflow: hidden; }
+  .tabs-scroll { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; scrollbar-width: none; cursor: default; }
+  .tabs-scroll::-webkit-scrollbar { display: none; }
+  .win-controls { display: flex; align-items: stretch; height: 38px; margin-top: -6px; flex-shrink: 0; padding-left: 8px; }
+  .wbtn { width: 44px; height: 100%; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .wbtn:hover { background: rgba(255,255,255,.09); color: var(--cream); }
+  .wbtn.close:hover { background: var(--rust); color: #fff; }
+  .wbtn .ico { width: 14px; height: 14px; }
+  .tab { position: relative; height: 32px; min-width: 108px; max-width: 215px; flex: 1; display: flex; align-items: center; gap: 6px; padding: 0 7px 0 9px; background: transparent; border: 0; border-radius: 9px 9px 0 0; cursor: pointer; color: var(--muted); transition: background .1s, color .1s; }
+  .tab:hover { background: rgba(255,255,255,.06); color: var(--cream); }
+  .tab + .tab:not(.active):not(:hover)::before { content: ""; position: absolute; left: -2px; top: 8px; bottom: 8px; width: 1px; background: #2f3a3a; pointer-events: none; }
+  .tab.active { background: var(--iron); color: var(--cream); z-index: 2; }
+  .tab.active::before, .tab.active::after { content: ""; position: absolute; bottom: 0; width: 9px; height: 9px; pointer-events: none; }
+  .tab.active::before { left: -9px; background: radial-gradient(circle at 0 0, transparent 9px, var(--iron) 9.5px); }
+  .tab.active::after { right: -9px; background: radial-gradient(circle at 100% 0, transparent 9px, var(--iron) 9.5px); }
+  .tab.grouped { box-shadow: inset 0 2px 0 var(--grp-color, var(--aqua)); }
+  .tab.ghost { background: linear-gradient(180deg, rgba(167,139,250,.18), rgba(167,139,250,.06)); color: #DDD6FE; box-shadow: inset 0 2px 0 #A78BFA; }
+  .tab.ghost.active { background: #262135; color: #F3EFFE; box-shadow: inset 0 2px 0 #A78BFA; }
+  .tab.ghost.active::before { background: radial-gradient(circle at 0 0, transparent 9px, #262135 9.5px); }
+  .tab.ghost.active::after { background: radial-gradient(circle at 100% 0, transparent 9px, #262135 9.5px); }
+  .ghost-ico { width: 14px; height: 14px; color: #C4B5FD; flex-shrink: 0; display: block; }
+  .tab-fav { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; object-fit: contain; display: block; }
+  .addr-fav { width: 15px; height: 15px; border-radius: 3px; flex-shrink: 0; object-fit: contain; display: block; }
+  .tab.shielded { box-shadow: inset 0 2px 0 var(--rust); }
+  .tab.sleeping { opacity: .62; }
+  .tab.sleeping .title { font-style: italic; }
+  .tab.grouped.shielded, .tab.ghost.shielded { box-shadow: inset 0 2px 0 var(--rust); }
+  .url-wrap.ghost-bar { border-color: #A78BFA; }
+  .ghost-pill { font-size: 9.5px; font-weight: 800; letter-spacing: .7px; padding: 2px 5px; border-radius: 4px; background: rgba(167,139,250,.22); color: #DDD6FE; flex-shrink: 0; }
+  /* Alternate tab shapes selectable via Theme Extensions */
+  body[data-tab-shape="pills"] .tab { height: 26px; margin-bottom: 4px; border-radius: 7px; }
+  body[data-tab-shape="pills"] .tab.active { background: var(--iron); box-shadow: inset 0 0 0 1px var(--aqua); }
+  body[data-tab-shape="pills"] .tab.active::before, body[data-tab-shape="pills"] .tab.active::after, body[data-tab-shape="pills"] .tab + .tab::before { display: none; }
+  body[data-tab-shape="chamfer"] .tab { clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%, 0 8px); border-radius: 0; }
+  body[data-tab-shape="chamfer"] .tab.active::before, body[data-tab-shape="chamfer"] .tab.active::after { display: none; }
+  body[data-tab-shape="underline"] .tab { border-radius: 0; }
+  body[data-tab-shape="underline"] .tab.active { background: transparent; box-shadow: inset 0 -2px 0 var(--aqua); }
+  body[data-tab-shape="underline"] .tab.active::before, body[data-tab-shape="underline"] .tab.active::after { display: none; }
+  .grp-chip { height: 22px; margin-bottom: 5px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--grp-color, var(--aqua)); color: #111616; font: 700 11px "Segoe UI", system-ui, sans-serif; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+  .grp-chip:hover { filter: brightness(1.1); }
+  .grp-chip.collapsed { opacity: .88; }
+  .grp-cnt { font-weight: 600; opacity: .75; font-size: 10px; }
   .tab .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .icon-btn { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; background: transparent; border: 0; border-radius: 4px; color: var(--muted); cursor: pointer; flex-shrink: 0; }
   .icon-btn:hover { background: rgba(255,255,255,.08); color: var(--cream); }
@@ -21,8 +58,20 @@
   .ico-sm { width: 14px; height: 14px; display: block; pointer-events: none; }
   .newtab { width: 28px; height: 28px; margin-bottom: 2px; border: 0; border-radius: 6px; background: transparent; color: var(--cream); cursor: pointer; flex-shrink: 0; display: grid; place-items: center; }
   .newtab:hover { background: rgba(255,255,255,.08); }
-  .nav { height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--iron); border-bottom: 2px solid var(--aqua); }
-  body.on-air .nav { border-bottom-color: var(--rust); }
+  .nav { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--iron); border-bottom: 1px solid #2b3535; position: relative; }
+  .nav.main-accent { border-bottom: 2px solid var(--aqua); }
+  body.on-air .nav.main-accent { border-bottom-color: var(--rust); }
+  .nav.drop-target { outline: 1.5px dashed var(--aqua); outline-offset: -3px; background: #263131; }
+  .slot { display: inline-flex; align-items: center; position: relative; flex-shrink: 0; }
+  .slot.flex { flex: 1; min-width: 120px; }
+  .slot.spacer { flex: 1; min-width: 16px; height: 26px; }
+  body.customizing .slot { outline: 1px dashed rgba(79,187,188,.55); outline-offset: 1px; border-radius: 5px; cursor: grab; }
+  body.customizing .slot.spacer { background: repeating-linear-gradient(45deg, rgba(79,187,188,.1), rgba(79,187,188,.1) 4px, transparent 4px, transparent 8px); }
+  body.customizing .slot.drag-over { box-shadow: -3px 0 0 var(--heat); }
+  .slot-rm { display: none; position: absolute; top: -6px; right: -6px; width: 15px; height: 15px; border-radius: 50%; border: 0; background: var(--rust); color: #fff; font: 700 10px/1 "Segoe UI", sans-serif; cursor: pointer; z-index: 4; padding: 0; }
+  body.customizing .slot:hover .slot-rm { display: grid; place-items: center; }
+  .tb-del { height: 22px; padding: 0 6px; border: 0; border-radius: 4px; background: rgba(236,70,36,.18); color: var(--rust); font: 700 10px "Segoe UI", sans-serif; cursor: pointer; margin-left: 4px; flex-shrink: 0; }
+  .tb-del:hover { background: var(--rust); color: #fff; }
   .btn { height: 30px; min-width: 30px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--cream); font: 600 12px "Segoe UI", system-ui, sans-serif; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: background .12s, color .12s; }
   .btn:hover { background: rgba(255,255,255,.08); }
   .btn.onair { color: var(--aqua); }
@@ -30,49 +79,83 @@
   .btn.panic { color: var(--heat); }
   .btn.panic:hover { background: rgba(243,145,32,.14); }
   .btn.panic.live { color: var(--rust); background: rgba(236,70,36,.18); }
+  .btn.ad-off { color: var(--muted); opacity: .65; }
+  .btn.ad-on { color: var(--aqua); }
   .url-wrap { flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 10px; background: var(--iron-dd); border: 1.5px solid var(--line); border-radius: 7px; }
   .url-wrap:focus-within { border-color: var(--aqua); }
   .url-wrap input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--cream); font: 13px "Segoe UI", system-ui, sans-serif; }
   .url-wrap.blurred input { filter: blur(7px); color: transparent; text-shadow: 0 0 8px rgba(226,218,194,.65); user-select: none; }
-  .url-wrap.blurred .cloak-label { display: block; }
-  .cloak-label { display: none; position: absolute; pointer-events: none; color: var(--rust); font-weight: 700; font-size: 12px; letter-spacing: .5px; }
-  .obs-dot { width: 9px; height: 9px; border-radius: 50%; background: #46504f; flex-shrink: 0; }
+  .obs-dot { width: 9px; height: 9px; border-radius: 50%; background: #46504f; display: block; margin: 0 4px; }
   .obs-dot.ok { background: var(--aqua); }
   .obs-dot.live { background: var(--rust); box-shadow: 0 0 6px var(--rust); }
+  .sep-v { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+  .cert-ico { width: 20px; height: 20px; display: grid; place-items: center; flex-shrink: 0; color: var(--aqua); }
+  .cert-ico.warn { color: var(--rust); }
+  .cert-ico.int { color: var(--heat); }
+  .search-pick { height: 20px; padding: 0 5px; border: 0; border-radius: 4px; background: rgba(255,255,255,.06); color: var(--cream); font: 700 10px/1 "Segoe UI", system-ui, sans-serif; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; }
+  .search-pick:hover { background: rgba(79,187,188,.22); color: var(--aqua); }
   .bmbar { height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 10px; background: var(--iron-d); border-bottom: 1px solid #2b3535; overflow-x: auto; scrollbar-width: none; }
   .bmbar::-webkit-scrollbar { display: none; }
   .bm { height: 22px; max-width: 160px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font: 11.5px "Segoe UI", system-ui, sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
   .bm:hover { background: rgba(255,255,255,.08); color: var(--cream); }
+  /* Customize Glyphs & Widgets Drawer */
+  .cust { display: none; height: 176px; background: var(--iron-dd); border-bottom: 2px solid var(--aqua); padding: 8px 12px; flex-direction: column; gap: 8px; }
+  body.customizing .cust { display: flex; }
+  .cust-head { display: flex; align-items: center; gap: 8px; }
+  .cust-title { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--aqua); }
+  .cust-hint { font-size: 11px; color: var(--muted); }
+  .cust-acts { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .cbtn { height: 25px; padding: 0 10px; border: 0; border-radius: 5px; font: 700 10.5px "Segoe UI", sans-serif; letter-spacing: .5px; text-transform: uppercase; cursor: pointer; background: var(--heat); color: var(--iron-dd); }
+  .cbtn.ghost { background: transparent; color: var(--cream); outline: 1px solid var(--line); }
+  .cbtn.aqua { background: var(--aqua); color: var(--iron-dd); }
+  .palette { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; overflow-y: auto; padding: 4px; border: 1px dashed #35403f; border-radius: 7px; }
+  .pal-item { height: 30px; padding: 0 9px; border-radius: 6px; background: var(--iron); border: 1px solid var(--line); color: var(--cream); font: 600 11.5px "Segoe UI", system-ui, sans-serif; display: inline-flex; align-items: center; gap: 6px; cursor: grab; }
+  .pal-item:hover { border-color: var(--aqua); }
+  .pal-item .ico { width: 14px; height: 14px; color: var(--aqua); }
 </style>
 </head>
 <body>
-  <div class="tabs" id="tabs">
-    <button class="newtab" id="newTab" title="New Tab" aria-label="New Tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg></button>
-    <button class="newtab" id="newGhost" title="New Ghost Tab (ephemeral, zero history)" aria-label="New Ghost Tab" style="color:#4FBBBC"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a7 7 0 0 1 14 0v7a1.78 1.78 0 0 1 -3.1 1.4a1.65 1.65 0 0 0 -2.6 0a1.65 1.65 0 0 1 -2.6 0a1.65 1.65 0 0 0 -2.6 0a1.78 1.78 0 0 1 -3.1 -1.4v-7"/><path d="M10 10l.01 0"/><path d="M14 10l.01 0"/><path d="M10 14a3.5 3.5 0 0 0 4 0"/></svg></button>
-  </div>
-  <div class="nav">
-    <button class="btn" id="back" title="Back" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg></button>
-    <button class="btn" id="fwd" title="Forward" aria-label="Forward"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></button>
-    <button class="btn" id="reload" title="Reload" aria-label="Reload"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>
-    <div class="url-wrap" id="urlWrap">
-      <input id="url" type="text" placeholder="Enter URL or search..." autocomplete="off" spellcheck="false">
-      <button class="icon-btn" id="revealUrl" title="Reveal URL (5s)" aria-label="Reveal URL"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg></button>
+  <div class="tabs" id="tabsBar">
+    <div class="tabs-scroll" id="tabs">
+      <button class="newtab" id="newTab" title="New Tab" aria-label="New Tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg></button>
+      <button class="newtab" id="newGhost" title="New Ghost Tab (ephemeral, zero history)" aria-label="New Ghost Tab" style="color:#4FBBBC"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a7 7 0 0 1 14 0v7a1.78 1.78 0 0 1 -3.1 1.4a1.65 1.65 0 0 0 -2.6 0a1.65 1.65 0 0 1 -2.6 0a1.65 1.65 0 0 0 -2.6 0a1.78 1.78 0 0 1 -3.1 -1.4v-7"/><path d="M10 10l.01 0"/><path d="M14 10l.01 0"/><path d="M10 14a3.5 3.5 0 0 0 4 0"/></svg></button>
     </div>
-    <button class="btn onair" id="onAir" title="Toggle On Air (Alt+Shift+S)" aria-label="Toggle On Air"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.364 19.364a9 9 0 1 0 -12.728 0"/><path d="M15.536 16.536a5 5 0 1 0 -7.072 0"/><path d="M12 13m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></button>
-    <button class="btn panic" id="panic" title="Panic Shield Tab (Alt+Shift+X)" aria-label="Panic Shield"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.04 19.745c-.942 .551 -1.964 .976 -3.04 1.255a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 .195 6.015"/><path d="M19 16v3"/><path d="M19 22v.01"/></svg></button>
-    <button class="btn" id="settings" title="Settings &amp; Import" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></button>
-    <span class="obs-dot" id="obsDot" title="OBS WebSocket: off"></span>
+    <div class="win-controls">
+      <button class="wbtn" id="winMin" type="button" title="Minimize" aria-label="Minimize"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12l14 0"/></svg></button>
+      <button class="wbtn" id="winMax" type="button" title="Maximize" aria-label="Maximize"><svg class="ico" id="winMaxSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5m0 1a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z"/></svg></button>
+      <button class="wbtn close" id="winClose" type="button" title="Close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
+    </div>
   </div>
+  <div id="toolbars"></div>
   <div class="bmbar" id="bmbar"></div>
+  <div class="cust" id="custDrawer">
+    <div class="cust-head">
+      <span class="cust-title">Customize Toolbars</span>
+      <span class="cust-hint">Drag glyphs/widgets onto any toolbar row, reorder, or drop here to remove.</span>
+      <div class="cust-acts">
+        <button class="cbtn ghost" id="toggleBmBar" type="button">Bookmarks Bar</button>
+        <button class="cbtn ghost" id="addToolbarBtn" type="button">+ Add Toolbar</button>
+        <button class="cbtn ghost" id="resetToolbarsBtn" type="button">Reset Default</button>
+        <button class="cbtn aqua" id="doneCustBtn" type="button">Done</button>
+      </div>
+    </div>
+    <div class="palette" id="palette"></div>
+  </div>
 <script>
 (function () {
   const post = (msg) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(msg);
   const $ = (id) => document.getElementById(id);
-  let state = { tabs: [], activeId: null, onAir: false, cloakUrl: true, obs: {} };
+  let state = {
+    tabs: [], tabGroups: [], bookmarks: [], activeId: null,
+    onAir: false, cloakUrl: true, adblockEnabled: true,
+    showBookmarksBar: true, customizeOpen: false,
+    toolbars: [{ id: 'main', name: 'Main Toolbar', items: ['back', 'forward', 'reload', 'url', 'onair', 'panic', 'menu', 'obs'] }],
+    obs: {},
+  };
   let urlRevealed = false, revealTimer = null;
+  let dragPayload = null;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  // Tabler Icons (MIT) outline SVG paths rendered purely with createElementNS (zero innerHTML)
   function tabler(paths, cls) {
     const s = document.createElementNS(SVG_NS, 'svg');
     s.setAttribute('class', cls || 'ico-sm');
@@ -89,81 +172,544 @@
     }
     return s;
   }
-  const P_VOL = ['M15 8a5 5 0 0 1 0 8', 'M17.7 5a9 9 0 0 1 0 14', 'M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5'];
-  const P_VOL_IDLE = ['M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5'];
-  const P_VOL_OFF = ['M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464', 'M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615', 'M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664', 'M3 3l18 18'];
-  const P_X = ['M18 6l-12 12', 'M6 6l12 12'];
+
+  const P = {
+    vol: ['M15 8a5 5 0 0 1 0 8', 'M17.7 5a9 9 0 0 1 0 14', 'M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5'],
+    volIdle: ['M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5'],
+    volOff: ['M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464', 'M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615', 'M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664', 'M3 3l18 18'],
+    x: ['M18 6l-12 12', 'M6 6l12 12'],
+    back: ['M5 12l14 0', 'M5 12l6 6', 'M5 12l6 -6'],
+    forward: ['M5 12l14 0', 'M13 18l6 -6', 'M13 6l6 6'],
+    reload: ['M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4', 'M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4'],
+    home: ['M5 12l-2 0l9 -9l9 9l-2 0', 'M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7', 'M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6'],
+    eye: ['M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0', 'M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6'],
+    star: ['M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z'],
+    onair: ['M18.364 19.364a9 9 0 1 0 -12.728 0', 'M15.536 16.536a5 5 0 1 0 -7.072 0', 'M12 13m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0'],
+    panic: ['M15.04 19.745c-.942 .551 -1.964 .976 -3.04 1.255a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 .195 6.015', 'M19 16v3', 'M19 22v.01'],
+    menu: ['M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0'],
+    plus: ['M12 5l0 14', 'M5 12l14 0'],
+    ghost: ['M5 11a7 7 0 0 1 14 0v7a1.78 1.78 0 0 1 -3.1 1.4a1.65 1.65 0 0 0 -2.6 0a1.65 1.65 0 0 1 -2.6 0a1.65 1.65 0 0 0 -2.6 0a1.78 1.78 0 0 1 -3.1 -1.4v-7', 'M10 10l.01 0', 'M14 10l.01 0'],
+    bm: ['M18 7v14l-6 -4l-6 4v-14a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4z'],
+    adblock: ['M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3', 'M12 8l0 4', 'M12 16l.01 0'],
+    media: ['M3 12h4l3 8l4 -16l3 8h4'],
+    url: ['M10 14a3.5 3.5 0 0 0 5 0l4 -4a3.5 3.5 0 0 0 -5 -5l-.5 .5', 'M14 10a3.5 3.5 0 0 0 -5 0l-4 4a3.5 3.5 0 0 0 5 5l.5 -.5'],
+    spacer: ['M4 12h16', 'M4 8v8', 'M20 8v8'],
+    sep: ['M12 4v16'],
+    obs: ['M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0'],
+    puzzle: ['M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1'],
+    lock: ['M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z', 'M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0', 'M8 11v-4a4 4 0 1 1 8 0v4'],
+    warn: ['M12 9v4', 'M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z', 'M12 16h.01'],
+    shieldOk: ['M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3', 'M9 12l2 2l4 -4'],
+    cast: ['M3 19l.01 0', 'M7 19a4 4 0 0 0 -4 -4', 'M11 19a8 8 0 0 0 -8 -8', 'M15 19h3a3 3 0 0 0 3 -3v-8a3 3 0 0 0 -3 -3h-12a3 3 0 0 0 -2.8 2'],
+  };
+
+  const SEARCH_ENGINES = [
+    { id: 'duckduckgo', short: 'DDG', name: 'DuckDuckGo' },
+    { id: 'google', short: 'G', name: 'Google' },
+    { id: 'brave', short: 'B', name: 'Brave Search' },
+    { id: 'bing', short: 'Bi', name: 'Bing' },
+    { id: 'startpage', short: 'SP', name: 'Startpage' },
+    { id: 'youtube', short: 'YT', name: 'YouTube' },
+  ];
+
+  const WIDGETS = [
+    { id: 'back', label: 'Back', icon: P.back },
+    { id: 'forward', label: 'Forward', icon: P.forward },
+    { id: 'reload', label: 'Reload', icon: P.reload },
+    { id: 'home', label: 'Home', icon: P.home },
+    { id: 'url', label: 'Address Bar', icon: P.url },
+    { id: 'onair', label: 'On Air', icon: P.onair },
+    { id: 'panic', label: 'Panic Shield', icon: P.panic },
+    { id: 'muteactive', label: 'Mute Tab', icon: P.vol },
+    { id: 'obs', label: 'OBS Dot', icon: P.obs },
+    { id: 'newtab', label: 'New Tab', icon: P.plus },
+    { id: 'ghost', label: 'Ghost Tab', icon: P.ghost },
+    { id: 'bookmarks', label: 'Bookmarks', icon: P.bm },
+    { id: 'adblock', label: 'Ad Blocker', icon: P.adblock },
+    { id: 'extensions', label: 'Extensions', icon: P.puzzle },
+    { id: 'cast', label: 'Cast', icon: P.cast },
+    { id: 'media', label: 'Media Diag', icon: P.media },
+    { id: 'menu', label: 'Menu (⋮)', icon: P.menu },
+    { id: 'spacer', label: 'Flex Spacer', icon: P.spacer },
+    { id: 'sep', label: 'Divider', icon: P.sep },
+  ];
+
+  function saveToolbars(next) {
+    state.toolbars = next;
+    post({ cmd: 'saveToolbars', toolbars: next });
+    renderToolbars();
+  }
+
+  function hostOf(url) {
+    try {
+      const u = new URL(url);
+      if (u.protocol === 'http:' || u.protocol === 'https:') {
+        const h = u.hostname.replace(/^www\./i, '');
+        if (h && h !== 'imc-ui.local' && h !== 'localhost') return h;
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function makeFavicon(url, cls) {
+    const h = hostOf(url);
+    if (!h) return null;
+    const img = document.createElement('img');
+    img.className = cls || 'tab-fav';
+    img.src = 'https://www.google.com/s2/favicons?sz=32&domain=' + encodeURIComponent(h);
+    img.alt = '';
+    img.addEventListener('error', () => img.remove());
+    return img;
+  }
 
   function renderTabs() {
     const strip = $('tabs');
     const addBtn = $('newTab');
     const ghostBtn = $('newGhost');
     strip.textContent = '';
+
+    const groups = new Map();
+    for (const g of (state.tabGroups || [])) groups.set(g.name, g);
+    const renderedGroups = new Set();
+
     for (const t of state.tabs) {
+      const gName = (t.group || '').trim();
+      const g = gName ? (groups.get(gName) || { name: gName, color: '#4FBBBC', collapsed: false }) : null;
+      if (g && !renderedGroups.has(gName)) {
+        renderedGroups.add(gName);
+        const count = state.tabs.filter((x) => (x.group || '').trim() === gName).length;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'grp-chip' + (g.collapsed ? ' collapsed' : '');
+        chip.style.setProperty('--grp-color', g.color || '#4FBBBC');
+        chip.title = (g.collapsed ? 'Expand' : 'Collapse') + ' group "' + gName + '" (right-click to ungroup)';
+        const ns = document.createElement('span');
+        ns.textContent = gName;
+        chip.appendChild(ns);
+        if (g.collapsed) {
+          const cnt = document.createElement('span');
+          cnt.className = 'grp-cnt';
+          cnt.textContent = String(count);
+          chip.appendChild(cnt);
+        }
+        chip.addEventListener('click', (e) => { e.stopPropagation(); post({ cmd: 'toggleGroup', name: gName }); });
+        chip.addEventListener('contextmenu', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          if (confirm('Ungroup all tabs in "' + gName + '"?')) post({ cmd: 'ungroup', name: gName });
+        });
+        strip.appendChild(chip);
+      }
+      if (g && g.collapsed && t.id !== state.activeId) continue;
+
       const el = document.createElement('div');
-      el.className = 'tab' + (t.id === state.activeId ? ' active' : '') + (t.shielded ? ' shielded' : '');
+      el.className = 'tab' + (t.id === state.activeId ? ' active' : '') + (t.ghost ? ' ghost' : '') + (t.shielded ? ' shielded' : '') + (t.sleeping ? ' sleeping' : '') + (g ? ' grouped' : '');
+      if (g) el.style.setProperty('--grp-color', g.color || '#4FBBBC');
+      el.addEventListener('mouseenter', () => {
+        const rect = el.getBoundingClientRect();
+        post({ cmd: 'hoverTab', id: t.id, x: Math.round(rect.left) });
+      });
+      el.addEventListener('mouseleave', () => post({ cmd: 'leaveTab' }));
       el.addEventListener('click', () => post({ cmd: 'selectTab', id: t.id }));
+      el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); post({ cmd: 'closeTab', id: t.id }); } });
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const existing = [...new Set(state.tabs.map((x) => (x.group || '').trim()).filter(Boolean))];
+        const hint = existing.length ? ('\nExisting: ' + existing.join(', ')) : '';
+        const next = prompt('Group name for this tab (blank to ungroup):' + hint, gName);
+        if (next !== null) post({ cmd: 'setTabGroup', id: t.id, name: next.trim() });
+      });
 
       const mute = document.createElement('button');
       mute.className = 'icon-btn' + (t.muted ? ' muted' : t.playing ? ' playing' : '');
       mute.title = t.muted ? 'Unmute tab' : 'Mute tab';
-      mute.setAttribute('aria-label', mute.title);
-      mute.appendChild(tabler(t.muted ? P_VOL_OFF : t.playing ? P_VOL : P_VOL_IDLE));
+      mute.appendChild(tabler(t.muted ? P.volOff : t.playing ? P.vol : P.volIdle));
       mute.addEventListener('click', (e) => { e.stopPropagation(); post({ cmd: 'toggleMute', id: t.id }); });
 
       const title = document.createElement('span');
       title.className = 'title';
-      title.textContent = t.shielded ? 'Protected Tab' : (t.ghost ? 'Ghost: ' : '') + (t.title || 'New Tab');
+      title.textContent = (t.shielded && state.cloakTabTitles !== false) ? 'Protected Tab' : (t.title || 'New Tab');
 
       const close = document.createElement('button');
       close.className = 'icon-btn';
       close.title = 'Close tab';
-      close.setAttribute('aria-label', 'Close tab');
-      close.appendChild(tabler(P_X));
+      close.appendChild(tabler(P.x));
       close.addEventListener('click', (e) => { e.stopPropagation(); post({ cmd: 'closeTab', id: t.id }); });
 
-      el.append(mute, title, close);
+      if (t.ghost) {
+        el.append(tabler(P.ghost, 'ghost-ico'), mute, title, close);
+      } else {
+        const fav = (!t.shielded) ? makeFavicon(t.url, 'tab-fav') : null;
+        if (fav) el.append(fav, mute, title, close);
+        else el.append(mute, title, close);
+      }
       strip.appendChild(el);
     }
     strip.append(addBtn, ghostBtn);
   }
 
-  function renderBar() {
-    document.body.classList.toggle('on-air', !!state.onAir);
-    const onBtn = $('onAir');
-    onBtn.classList.toggle('live', !!state.onAir);
-    onBtn.title = state.onAir ? 'On Air — click to turn off (Alt+Shift+S)' : 'Off Air — click to go On Air (Alt+Shift+S)';
+  function buildWidget(type) {
     const active = state.tabs.find((t) => t.id === state.activeId);
-    $('panic').classList.toggle('live', !!(active && active.shielded));
-    const shouldCloak = !!(state.onAir && state.cloakUrl && !urlRevealed && active && active.url && /^https?:/.test(active.url));
-    $('urlWrap').classList.toggle('blurred', shouldCloak);
-    if (document.activeElement !== $('url')) {
-      $('url').value = shouldCloak ? 'Protected URL' : (active ? active.url : '');
-    }
+    const activeUrl = active ? (active.url || '') : '';
+    const mkBtn = (cls, title, icon, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn' + (cls ? ' ' + cls : '');
+      b.title = title;
+      b.appendChild(tabler(icon, 'ico'));
+      b.addEventListener('click', (e) => { if (!state.customizeOpen) onClick(e); });
+      return b;
+    };
+    switch (type) {
+      case 'back': return mkBtn('', 'Back', P.back, () => post({ cmd: 'back' }));
+      case 'forward': return mkBtn('', 'Forward', P.forward, () => post({ cmd: 'forward' }));
+      case 'reload': return mkBtn('', 'Reload', P.reload, () => post({ cmd: 'reload' }));
+      case 'home': return mkBtn('', 'Home', P.home, () => post({ cmd: 'navigate', url: 'https://imc-ui.local/newtab.html' }));
+      case 'newtab': return mkBtn('', 'New Tab', P.plus, () => post({ cmd: 'newTab', url: 'https://imc-ui.local/newtab.html' }));
+      case 'ghost': return mkBtn('', 'New Ghost Tab', P.ghost, () => post({ cmd: 'newGhostTab', url: 'https://imc-ui.local/newtab.html' }));
+      case 'bookmarks': return mkBtn('', 'Bookmark Manager', P.bm, () => post({ cmd: 'openBookmarks', folder: '' }));
+      case 'media': return mkBtn('', 'Media Diagnostics', P.media, () => post({ cmd: 'newTab', url: 'https://imc-ui.local/media.html' }));
+      case 'menu': return mkBtn('', 'Menu', P.menu, () => post({ cmd: 'openMenu' }));
+      case 'onair': return mkBtn('onair' + (state.onAir ? ' live' : ''), state.onAir ? 'On Air (Alt+Shift+S)' : 'Off Air (Alt+Shift+S)', P.onair, () => post({ cmd: 'toggleOnAir' }));
+      case 'panic': return mkBtn('panic' + (active && active.shielded ? ' live' : ''), 'Panic Shield Tab (Alt+Shift+X)', P.panic, () => post({ cmd: 'togglePanic' }));
+      case 'muteactive': return mkBtn(active && active.muted ? 'panic live' : '', active && active.muted ? 'Unmute Active Tab' : 'Mute Active Tab', active && active.muted ? P.volOff : P.vol, () => { if (active) post({ cmd: 'toggleMute', id: active.id }); });
+      case 'adblock': return mkBtn(state.adblockEnabled ? 'ad-on' : 'ad-off', state.adblockEnabled ? 'Ad Blocker: ON (click to pause)' : 'Ad Blocker: OFF (click to enable)', P.adblock, () => post({ cmd: 'toggleAdblock' }));
+      case 'extensions': return mkBtn('', 'Extensions', P.puzzle, () => post({ cmd: 'openExtensions' }));
+      case 'cast': return mkBtn('', 'Cast screen / tab (Win+K)', P.cast, () => post({ cmd: 'cast' }));
+      case 'obs': {
+        const obs = state.obs || {};
+        const d = document.createElement('span');
+        d.className = 'obs-dot' + (obs.connected && (obs.streaming || obs.recording) ? ' live' : obs.connected ? ' ok' : '');
+        d.title = obs.connected ? ('OBS connected' + (obs.streaming ? ' • LIVE' : '') + (obs.recording ? ' • REC' : '')) : (obs.error || 'OBS off');
+        return d;
+      }
+      case 'sep': {
+        const s = document.createElement('span');
+        s.className = 'sep-v';
+        return s;
+      }
+      case 'spacer': {
+        const s = document.createElement('span');
+        s.style.cssText = 'display:block;width:100%;height:100%';
+        return s;
+      }
+      case 'url': {
+        const wrap = document.createElement('div');
+        const shouldCloak = !!(state.onAir && state.cloakUrl && !urlRevealed && active && active.url && /^https?:/.test(active.url));
+        const isGhost = !!(active && active.ghost);
+        wrap.className = 'url-wrap' + (shouldCloak ? ' blurred' : '') + (isGhost ? ' ghost-bar' : '');
 
-    const obs = state.obs || {};
-    const dot = $('obsDot');
-    dot.className = 'obs-dot' + (obs.connected && (obs.streaming || obs.recording) ? ' live' : obs.connected ? ' ok' : '');
-    dot.title = obs.connected ? ('OBS connected' + (obs.streaming ? ' • LIVE' : '') + (obs.recording ? ' • REC' : '')) : (obs.error || 'OBS off');
+        // Certificate & Safety glyph on the LEFT of the address bar
+        const cert = document.createElement('span');
+        const isProtected = !!(active && active.shielded);
+        const isInternal = activeUrl.startsWith('https://imc-ui.local');
+        const isHttps = activeUrl.startsWith('https://');
+        const isHttp = activeUrl.startsWith('http://');
+        if (isProtected) {
+          cert.className = 'cert-ico warn';
+          cert.title = 'Protected by Stream Safe Shield';
+          cert.appendChild(tabler(P.panic, 'ico'));
+        } else if (isInternal) {
+          cert.className = 'cert-ico int';
+          cert.title = 'Internal IMC SafeBrowse page (verified)';
+          cert.appendChild(tabler(P.shieldOk, 'ico'));
+        } else if (isHttps) {
+          cert.className = 'cert-ico';
+          cert.title = 'Secure TLS / HTTPS connection';
+          cert.appendChild(tabler(P.lock, 'ico'));
+        } else if (isHttp) {
+          cert.className = 'cert-ico warn';
+          cert.title = 'Not secure (unencrypted HTTP)';
+          cert.appendChild(tabler(P.warn, 'ico'));
+        } else {
+          cert.className = 'cert-ico';
+          cert.title = 'Connection info';
+          cert.appendChild(tabler(P.shieldOk, 'ico'));
+        }
+
+        const inp = document.createElement('input');
+        inp.id = 'url';
+        inp.type = 'text';
+        inp.placeholder = 'Enter URL or search...';
+        inp.autocomplete = 'off';
+        inp.spellcheck = false;
+        inp.value = shouldCloak ? 'Protected URL' : activeUrl;
+        let justFocused = false;
+        inp.addEventListener('focus', () => {
+          justFocused = true;
+          setTimeout(() => { try { inp.select(); } catch (_) {} }, 0);
+        });
+        inp.addEventListener('mouseup', (e) => {
+          if (justFocused) {
+            e.preventDefault();
+            justFocused = false;
+          }
+        });
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            urlRevealed = false;
+            post({ cmd: 'navigate', url: inp.value.trim() });
+            inp.blur();
+          }
+        });
+
+        // Selectable Search Engine icon on the RIGHT of the address bar
+        const engId = state.searchEngine || 'duckduckgo';
+        const engIdx = Math.max(0, SEARCH_ENGINES.findIndex((x) => x.id === engId));
+        const eng = SEARCH_ENGINES[engIdx];
+        const sp = document.createElement('button');
+        sp.type = 'button';
+        sp.className = 'search-pick';
+        sp.textContent = eng.short;
+        sp.title = 'Search with ' + eng.name + ' (click to switch engine)';
+        sp.addEventListener('click', () => {
+          if (state.customizeOpen) return;
+          const next = SEARCH_ENGINES[(engIdx + 1) % SEARCH_ENGINES.length];
+          post({ cmd: 'setSearchEngine', engine: next.id });
+        });
+
+        const star = document.createElement('button');
+        star.type = 'button';
+        star.className = 'icon-btn';
+        const isBm = !!activeUrl && (state.bookmarks || []).some((b) => b.url === activeUrl);
+        star.style.color = isBm ? '#F39120' : '';
+        star.title = isBm ? 'Remove bookmark' : 'Bookmark this page';
+        const starSvg = tabler(P.star, 'ico');
+        starSvg.setAttribute('fill', isBm ? 'currentColor' : 'none');
+        star.appendChild(starSvg);
+        star.addEventListener('click', () => { if (!state.customizeOpen) post({ cmd: 'toggleBookmark' }); });
+        const eye = document.createElement('button');
+        eye.type = 'button';
+        eye.className = 'icon-btn';
+        eye.title = 'Reveal URL (5s)';
+        eye.appendChild(tabler(P.eye, 'ico'));
+        eye.addEventListener('click', () => {
+          if (state.customizeOpen) return;
+          urlRevealed = true;
+          renderToolbars();
+          clearTimeout(revealTimer);
+          revealTimer = setTimeout(() => { urlRevealed = false; renderToolbars(); }, 5000);
+        });
+        const addrFav = (!shouldCloak && !isProtected) ? makeFavicon(activeUrl, 'addr-fav') : null;
+        const leftParts = addrFav ? [cert, addrFav] : [cert];
+        const zoomPct = Math.round((state.zoom || 1) * 100);
+        const zb = (zoomPct !== 100) ? (() => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'search-pick';
+          b.style.color = '#4FBBBC';
+          b.textContent = zoomPct + '%';
+          b.title = 'Zoom level: ' + zoomPct + '% (click to reset to 100%)';
+          b.addEventListener('click', () => { if (!state.customizeOpen) post({ cmd: 'zoomReset' }); });
+          return b;
+        })() : null;
+
+        const rightParts = zb ? [zb, sp, star, eye] : [sp, star, eye];
+        if (isGhost) {
+          const gp = document.createElement('span');
+          gp.className = 'ghost-pill';
+          gp.textContent = 'GHOST';
+          wrap.append(...leftParts, gp, inp, ...rightParts);
+        } else {
+          wrap.append(...leftParts, inp, ...rightParts);
+        }
+        return wrap;
+      }
+      default: {
+        if (type && type.startsWith('ext:')) {
+          const eid = type.slice(4);
+          const ext = (state.extensions || []).find((x) => x.id === eid);
+          return mkBtn('', ext ? ('Extension: ' + ext.name) : 'Extension', P.puzzle, () => post({ cmd: 'openExtensions' }));
+        }
+        return document.createElement('span');
+      }
+    }
+  }
+
+  function renderToolbars() {
+    const activeInput = document.activeElement && document.activeElement.id === 'url';
+    if (activeInput && !state.customizeOpen) return;
+
+    const host = $('toolbars');
+    host.textContent = '';
+    const tbs = (state.toolbars && state.toolbars.length) ? state.toolbars : [{ id: 'main', name: 'Main Toolbar', items: ['back', 'forward', 'reload', 'url', 'onair', 'panic', 'menu', 'obs'] }];
+
+    tbs.forEach((tb, tbIdx) => {
+      const row = document.createElement('div');
+      const hasUrl = (tb.items || []).includes('url');
+      row.className = 'nav' + (hasUrl || tbIdx === 0 ? ' main-accent' : '');
+      row.addEventListener('contextmenu', (e) => {
+        if (e.target === row) {
+          e.preventDefault();
+          post({ cmd: 'openCustomize' });
+        }
+      });
+      row.addEventListener('dragover', (e) => {
+        if (!state.customizeOpen) return;
+        e.preventDefault();
+        row.classList.add('drop-target');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
+      row.addEventListener('drop', (e) => {
+        if (!state.customizeOpen || !dragPayload) return;
+        e.preventDefault();
+        row.classList.remove('drop-target');
+        const next = JSON.parse(JSON.stringify(tbs));
+        if (dragPayload.kind === 'placed') {
+          next[dragPayload.tbIdx].items.splice(dragPayload.itemIdx, 1);
+        }
+        next[tbIdx].items.push(dragPayload.type);
+        dragPayload = null;
+        saveToolbars(next);
+      });
+
+      (tb.items || []).forEach((type, itemIdx) => {
+        const slot = document.createElement('div');
+        slot.className = 'slot' + (type === 'url' ? ' flex' : type === 'spacer' ? ' spacer' : '');
+        slot.draggable = !!state.customizeOpen;
+        slot.addEventListener('dragstart', (e) => {
+          if (!state.customizeOpen) { e.preventDefault(); return; }
+          dragPayload = { kind: 'placed', type, tbIdx, itemIdx };
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        slot.addEventListener('dragover', (e) => {
+          if (!state.customizeOpen) return;
+          e.preventDefault(); e.stopPropagation();
+          slot.classList.add('drag-over');
+        });
+        slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+        slot.addEventListener('drop', (e) => {
+          if (!state.customizeOpen || !dragPayload) return;
+          e.preventDefault(); e.stopPropagation();
+          slot.classList.remove('drag-over');
+          const next = JSON.parse(JSON.stringify(tbs));
+          let targetIdx = itemIdx;
+          if (dragPayload.kind === 'placed') {
+            if (dragPayload.tbIdx === tbIdx && dragPayload.itemIdx < itemIdx) targetIdx -= 1;
+            next[dragPayload.tbIdx].items.splice(dragPayload.itemIdx, 1);
+          }
+          next[tbIdx].items.splice(targetIdx, 0, dragPayload.type);
+          dragPayload = null;
+          saveToolbars(next);
+        });
+
+        slot.appendChild(buildWidget(type));
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'slot-rm';
+        rm.textContent = '×';
+        rm.title = 'Remove widget';
+        rm.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const next = JSON.parse(JSON.stringify(tbs));
+          next[tbIdx].items.splice(itemIdx, 1);
+          saveToolbars(next);
+        });
+        slot.appendChild(rm);
+        row.appendChild(slot);
+      });
+
+      if (state.customizeOpen && tbs.length > 1) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'tb-del';
+        del.textContent = 'Delete Row';
+        del.addEventListener('click', () => {
+          const next = JSON.parse(JSON.stringify(tbs));
+          next.splice(tbIdx, 1);
+          saveToolbars(next);
+        });
+        row.appendChild(del);
+      }
+      host.appendChild(row);
+    });
+  }
+
+  function renderPalette() {
+    const pal = $('palette');
+    pal.textContent = '';
+    pal.addEventListener('dragover', (e) => { if (state.customizeOpen) e.preventDefault(); });
+    pal.addEventListener('drop', (e) => {
+      if (!state.customizeOpen || !dragPayload) return;
+      e.preventDefault();
+      if (dragPayload.kind === 'placed') {
+        const next = JSON.parse(JSON.stringify(state.toolbars));
+        next[dragPayload.tbIdx].items.splice(dragPayload.itemIdx, 1);
+        dragPayload = null;
+        saveToolbars(next);
+      }
+    });
+    for (const w of WIDGETS) {
+      const el = document.createElement('div');
+      el.className = 'pal-item';
+      el.draggable = true;
+      el.appendChild(tabler(w.icon, 'ico'));
+      const lbl = document.createElement('span');
+      lbl.textContent = w.label;
+      el.appendChild(lbl);
+      el.addEventListener('dragstart', (e) => {
+        dragPayload = { kind: 'palette', type: w.id };
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+      pal.appendChild(el);
+    }
+    for (const ext of (state.extensions || [])) {
+      const el = document.createElement('div');
+      el.className = 'pal-item';
+      el.draggable = true;
+      el.appendChild(tabler(P.puzzle, 'ico'));
+      const lbl = document.createElement('span');
+      lbl.textContent = ext.name;
+      el.appendChild(lbl);
+      el.addEventListener('dragstart', (e) => {
+        dragPayload = { kind: 'palette', type: 'ext:' + ext.id };
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+      pal.appendChild(el);
+    }
   }
 
   function renderBookmarks() {
     const bar = $('bmbar');
+    bar.style.display = state.showBookmarksBar === false ? 'none' : 'flex';
+    if (state.showBookmarksBar === false) return;
+    bar.oncontextmenu = (e) => {
+      if (e.target === bar) {
+        e.preventDefault();
+        post({ cmd: 'toggleBookmarksBar' });
+      }
+    };
     bar.textContent = '';
+    const mgr = document.createElement('button');
+    mgr.type = 'button';
+    mgr.className = 'icon-btn';
+    mgr.title = 'Open Bookmark Manager';
+    mgr.style.color = '#4FBBBC';
+    mgr.appendChild(tabler(P.bm));
+    mgr.addEventListener('click', () => post({ cmd: 'openBookmarks', folder: '' }));
+    bar.appendChild(mgr);
+
     const list = state.bookmarks || [];
     if (!list.length) {
       const hint = document.createElement('span');
       hint.style.cssText = 'color:#6f7a76;font-size:11px;padding:0 4px';
-      hint.textContent = 'No bookmarks yet — click ⋮ to import from Chrome, Edge, Brave, or Firefox';
+      hint.textContent = 'No bookmarks yet — click ☆ to add or ⋮ to import';
       bar.appendChild(hint);
       return;
     }
-    for (const b of list.slice(0, 40)) {
+    const topItems = list.filter((b) => !(b.folder || '').trim());
+    const folders = [...new Set(list.map((b) => (b.folder || '').trim()).filter(Boolean))].sort();
+    for (const f of folders.slice(0, 12)) {
+      const fb = document.createElement('button');
+      fb.type = 'button'; fb.className = 'bm'; fb.style.color = '#4FBBBC';
+      fb.textContent = '▸ ' + f;
+      fb.title = 'Open folder "' + f + '" in Bookmark Manager';
+      fb.addEventListener('click', () => post({ cmd: 'openBookmarks', folder: f }));
+      bar.appendChild(fb);
+    }
+    for (const b of (topItems.length ? topItems : list).slice(0, 40)) {
       const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'bm';
-      el.textContent = b.title || b.url;
-      el.title = b.url;
+      el.type = 'button'; el.className = 'bm';
+      el.textContent = b.title || b.url; el.title = b.url;
       el.addEventListener('click', () => post({ cmd: 'navigate', url: b.url }));
       bar.appendChild(el);
     }
@@ -171,32 +717,56 @@
 
   window.__applyState = function (next) {
     state = next;
+    document.body.classList.toggle('on-air', !!state.onAir);
+    document.body.classList.toggle('customizing', !!state.customizeOpen);
+    $('toggleBmBar').textContent = state.showBookmarksBar === false ? 'Show Bookmarks Bar' : 'Hide Bookmarks Bar';
+    if (state.activeTheme) {
+      document.body.dataset.tabShape = state.activeTheme.tabShape || 'folder';
+      const vars = state.activeTheme.vars || {};
+      for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+    }
     renderTabs();
-    renderBar();
+    renderToolbars();
+    renderPalette();
     renderBookmarks();
+    const maxSvg = $('winMaxSvg');
+    if (maxSvg) {
+      maxSvg.textContent = '';
+      const p1 = document.createElementNS(SVG_NS, 'path');
+      if (state.maximized) {
+        p1.setAttribute('d', 'M8 8m0 1a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v9a1 1 0 0 1 -1 1h-9a1 1 0 0 1 -1 -1z');
+        const p2 = document.createElementNS(SVG_NS, 'path');
+        p2.setAttribute('d', 'M16 8v-2a1 1 0 0 0 -1 -1h-9a1 1 0 0 0 -1 1v9a1 1 0 0 0 1 1h2');
+        maxSvg.append(p1, p2);
+        $('winMax').title = 'Restore';
+      } else {
+        p1.setAttribute('d', 'M5 5m0 1a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z');
+        maxSvg.appendChild(p1);
+        $('winMax').title = 'Maximize';
+      }
+    }
   };
 
-  $('newTab').addEventListener('click', () => post({ cmd: 'newTab', url: 'https://twitch.tv' }));
-  $('newGhost').addEventListener('click', () => post({ cmd: 'newGhostTab', url: 'https://duckduckgo.com' }));
-  $('back').addEventListener('click', () => post({ cmd: 'back' }));
-  $('fwd').addEventListener('click', () => post({ cmd: 'forward' }));
-  $('reload').addEventListener('click', () => post({ cmd: 'reload' }));
-  $('onAir').addEventListener('click', () => post({ cmd: 'toggleOnAir' }));
-  $('panic').addEventListener('click', () => post({ cmd: 'togglePanic' }));
-  $('settings').addEventListener('click', () => post({ cmd: 'openSettings' }));
-  $('revealUrl').addEventListener('click', () => {
-    urlRevealed = true;
-    renderBar();
-    clearTimeout(revealTimer);
-    revealTimer = setTimeout(() => { urlRevealed = false; renderBar(); }, 5000);
+  renderPalette();
+  const tabsDrag = (e) => { if (e.button === 0 && (e.target.id === 'tabs' || e.target.id === 'tabsBar')) post({ cmd: 'dragWindow' }); };
+  const tabsDbl = (e) => { if (e.target.id === 'tabs' || e.target.id === 'tabsBar') post({ cmd: 'toggleMaximize' }); };
+  $('tabsBar').addEventListener('mousedown', tabsDrag);
+  $('tabs').addEventListener('mousedown', tabsDrag);
+  $('tabsBar').addEventListener('dblclick', tabsDbl);
+  $('tabs').addEventListener('dblclick', tabsDbl);
+  $('winMin').addEventListener('click', () => post({ cmd: 'minWindow' }));
+  $('winMax').addEventListener('click', () => post({ cmd: 'toggleMaximize' }));
+  $('winClose').addEventListener('click', () => post({ cmd: 'closeWindow' }));
+  $('newTab').addEventListener('click', () => post({ cmd: 'newTab', url: 'https://imc-ui.local/newtab.html' }));
+  $('newGhost').addEventListener('click', () => post({ cmd: 'newGhostTab', url: 'https://imc-ui.local/newtab.html' }));
+  $('toggleBmBar').addEventListener('click', () => post({ cmd: 'toggleBookmarksBar' }));
+  $('addToolbarBtn').addEventListener('click', () => {
+    const next = JSON.parse(JSON.stringify(state.toolbars || []));
+    next.push({ id: 'tb-' + Date.now(), name: 'Toolbar ' + (next.length + 1), items: ['spacer'] });
+    saveToolbars(next);
   });
-  $('url').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      urlRevealed = false;
-      post({ cmd: 'navigate', url: $('url').value.trim() });
-      $('url').blur();
-    }
-  });
+  $('resetToolbarsBtn').addEventListener('click', () => post({ cmd: 'resetToolbars' }));
+  $('doneCustBtn').addEventListener('click', () => post({ cmd: 'closeCustomize' }));
   post({ cmd: 'ready' });
 })();
 </script>

@@ -6,19 +6,28 @@
 <style>
   :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#46504f; }
   * { box-sizing: border-box; margin: 0; }
-  body { background: var(--iron); color: var(--cream); font: 12.5px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; }
-  header { background: var(--iron-dd); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--aqua); position: sticky; top: 0; z-index: 5; }
-  .brand { font-weight: 700; letter-spacing: 2.5px; font-size: 12px; }
+  html, body { height: 100%; overflow: hidden; background: var(--iron); color: var(--cream); font: 12.5px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  .shell { display: grid; grid-template-rows: 46px 1fr; height: 100%; }
+  header { background: var(--iron-dd); padding: 0 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--aqua); }
+  .brand { font-weight: 700; letter-spacing: 2.2px; font-size: 12px; }
   .h-acts { display: flex; gap: 6px; }
-  main { padding: 12px 14px 24px; display: grid; gap: 12px; max-width: 860px; margin: 0 auto; }
-  section { background: var(--iron-d); border-left: 3px solid var(--line); padding: 11px 13px; display: grid; gap: 8px; }
+  .body { display: grid; grid-template-columns: 210px 1fr; min-height: 0; height: 100%; }
+  aside { background: var(--iron-d); border-right: 1px solid #2b3535; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+  .nav-group { font-size: 10px; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase; color: #6e7b77; padding: 10px 10px 4px; }
+  .nav-group:first-child { padding-top: 2px; }
+  .nav-item { width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: 600 12px "Segoe UI", system-ui, sans-serif; text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+  .nav-item:hover { background: rgba(255,255,255,.06); color: var(--cream); }
+  .nav-item.active { background: var(--iron); color: var(--cream); border-left: 2.5px solid var(--aqua); }
+  main { overflow-y: auto; padding: 20px 24px 32px; display: grid; align-content: start; gap: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  section { background: var(--iron-d); border-left: 3px solid var(--line); border-radius: 0 8px 8px 0; padding: 14px 16px; display: none; gap: 10px; max-width: 820px; }
+  section.page-visible { display: grid; }
   section.obs-ok { border-left-color: var(--aqua); }
   section.obs-live { border-left-color: var(--rust); }
   h2 { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--aqua); display: flex; align-items: center; justify-content: space-between; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .row input[type="text"], .row input[type="password"], .row input[type="number"] { flex: 1; min-width: 140px; background: var(--iron-dd); border: 1.5px solid var(--line); color: var(--cream); font: inherit; font-size: 12px; padding: 5px 8px; }
+  .row input[type="text"], .row input[type="password"], .row input[type="number"], .row select { flex: 1; min-width: 140px; background: var(--iron-dd); border: 1.5px solid var(--line); color: var(--cream); font: inherit; font-size: 12px; padding: 5px 8px; }
   .row input[type="number"] { flex: 0 0 76px; min-width: 76px; }
-  button { font: inherit; font-weight: 700; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; padding: 6px 10px; border: 0; background: var(--heat); color: var(--iron-dd); cursor: pointer; white-space: nowrap; }
+  button { font: inherit; font-weight: 700; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; padding: 6px 10px; border: 0; border-radius: 4px; background: var(--heat); color: var(--iron-dd); cursor: pointer; white-space: nowrap; }
   button:hover { filter: brightness(1.12); }
   button.ghost { background: transparent; color: var(--cream); outline: 1.5px solid var(--line); outline-offset: -1.5px; }
   button.aqua { background: var(--aqua); color: var(--iron-dd); }
@@ -28,109 +37,348 @@
   .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; background: var(--iron-dd); border: 1px solid var(--line); border-radius: 99px; font-size: 11px; }
   .chip button { padding: 0 2px; background: transparent; color: var(--muted); font-size: 12px; outline: 0; }
   .chip button:hover { color: var(--rust); }
-  .list { max-height: 180px; overflow-y: auto; display: grid; gap: 3px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-  .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; background: var(--iron-dd); font-size: 12px; min-width: 0; }
+  .list { max-height: 190px; overflow-y: auto; display: grid; gap: 3px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; background: var(--iron-dd); font-size: 12px; min-width: 0; }
   .item .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   .item .txt:hover { color: var(--aqua); }
   .item select { font: inherit; font-size: 10.5px; background: var(--iron); color: var(--cream); border: 1px solid var(--line); padding: 2px 4px; }
   .msg { font-size: 11.5px; color: var(--aqua); min-height: 15px; }
   .note { font-size: 11px; color: var(--muted); }
   .browsers { display: flex; flex-wrap: wrap; gap: 6px; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; }
+  .leg-item { background: var(--iron-dd); padding: 6px 9px; border-radius: 5px; font-size: 11.5px; }
+  .af-cards { display: grid; gap: 10px; }
+  .af-card { background: var(--iron-dd); border: 1px solid #2e3838; border-radius: 10px; overflow: hidden; }
+  .af-card-head { padding: 10px 14px; font-weight: 600; font-size: 13px; color: var(--cream); border-bottom: 1px solid rgba(255,255,255,.06); display: flex; align-items: center; justify-content: space-between; }
+  .af-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .af-tile { padding: 10px 14px; border: 0; background: transparent; color: var(--cream); font: 500 12px "Segoe UI", system-ui, sans-serif; display: flex; align-items: center; gap: 9px; cursor: pointer; text-align: left; }
+  .af-tile:hover { background: rgba(255,255,255,.06); }
+  .af-tile.active { background: rgba(79,187,188,.16); color: var(--aqua); }
+  .af-tile svg { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; }
+  .af-tile.active svg { color: var(--aqua); }
+  .af-cnt { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .af-detail { background: var(--iron-dd); border: 1px solid var(--aqua); border-radius: 8px; padding: 10px 12px; display: none; gap: 8px; }
+  .af-detail.open { display: grid; }
 </style>
 </head>
 <body>
-<header>
-  <span class="brand">SAFEBROWSE SETTINGS</span>
-  <div class="h-acts">
-    <button class="mini aqua" id="openMedia" type="button">Media Diagnostics</button>
-    <button class="mini ghost" id="close" type="button">Close</button>
+<div class="shell">
+  <header>
+    <span class="brand">SAFEBROWSE SETTINGS</span>
+    <div class="h-acts">
+      <button class="mini ghost" id="openBookmarks" type="button">Bookmarks</button>
+      <button class="mini ghost" id="openCustomize" type="button">Customize Toolbar</button>
+      <button class="mini aqua" id="openMedia" type="button">Media Diagnostics</button>
+      <button class="mini ghost" id="close" type="button">Close</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside id="nav">
+      <div class="nav-group">Streaming</div>
+      <button class="nav-item active" type="button" data-target="streamSec">Stream Safe</button>
+      <button class="nav-item" type="button" data-target="obsSec">OBS Auto-On-Air</button>
+      <div class="nav-group">Autofill &amp; Passwords</div>
+      <button class="nav-item" type="button" data-target="afSec">Autofill and passwords</button>
+      <div class="nav-group">Privacy and security</div>
+      <button class="nav-item" type="button" data-target="adSec">Ad &amp; Tracker Blocker</button>
+      <button class="nav-item" type="button" data-target="privacySec">Privacy and security</button>
+      <button class="nav-item" type="button" data-target="histSec">History</button>
+      <div class="nav-group">Appearance</div>
+      <button class="nav-item" type="button" data-target="themeSec">Appearance &amp; Themes</button>
+      <div class="nav-group">Search &amp; Tabs</div>
+      <button class="nav-item" type="button" data-target="searchSec">Search engine</button>
+      <button class="nav-item" type="button" data-target="startupSec">On startup</button>
+      <button class="nav-item" type="button" data-target="perfSec">Performance</button>
+      <div class="nav-group">Tools &amp; System</div>
+      <button class="nav-item" type="button" data-target="dlSec">Downloads</button>
+      <button class="nav-item" type="button" data-target="gestureSec">Gestures &amp; Casting</button>
+      <button class="nav-item" type="button" data-target="extSec">Extensions &amp; Bridge</button>
+      <button class="nav-item" type="button" data-target="importSec">Import &amp; Backup</button>
+      <button class="nav-item" type="button" data-target="systemSec">System</button>
+      <button class="nav-item" type="button" data-target="aboutSec">About SafeBrowse</button>
+    </aside>
+    <main id="mainPane">
+      <section id="streamSec">
+        <h2><span>Stream Safe Shield</span><span id="blockCount">0</span></h2>
+        <label class="sw"><span>Strict Mode (shield everything except Allowlist)</span><input id="strictMode" type="checkbox"></label>
+        <label class="sw"><span>Cloak &amp; blur address bar while On Air</span><input id="cloakUrl" type="checkbox"></label>
+        <label class="sw"><span>Cloak tab titles when protected</span><input id="cloakTabTitles" type="checkbox"></label>
+        <div class="note">Hotkeys: <strong>Alt+Shift+S</strong> (On Air), <strong>Alt+Shift+X</strong> (Panic Shield). Click any blurred value on a page to temporarily reveal it.</div>
+        <div class="row">
+          <input id="newHost" type="text" placeholder="Add blocked domain (e.g. bank.com)">
+          <button id="addHost" class="mini" type="button">Add</button>
+        </div>
+        <div class="list" id="blockList"></div>
+        <div class="row">
+          <input id="newAllow" type="text" placeholder="Add Allowlist domain (safe in Strict Mode)">
+          <button id="addAllow" class="mini ghost" type="button">Allow</button>
+        </div>
+        <div class="chips" id="allowChips"></div>
+        <div class="row">
+          <input id="newTerm" type="text" placeholder="Custom name, street, phone to blur...">
+          <button id="addTerm" class="mini" type="button">Add Blur Word</button>
+        </div>
+        <div class="chips" id="terms"></div>
+      </section>
+
+      <section id="obsSec">
+        <h2>OBS WebSocket v5 Auto-On-Air</h2>
+        <label class="sw"><span>Enable OBS Auto-On-Air</span><input id="obsEnabled" type="checkbox"></label>
+        <div class="row">
+          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input id="obsOnStream" type="checkbox"> Live</label>
+          <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input id="obsOnRecord" type="checkbox"> Recording</label>
+          <span id="obsStatus" style="margin-left:auto;font-size:11px;color:#9aa39f">Off</span>
+        </div>
+        <div class="row">
+          <input id="obsPort" type="number" min="1" max="65535" placeholder="4455">
+          <input id="obsPass" type="password" placeholder="OBS password (saved with DPAPI)">
+          <button id="obsSave" type="button">Save</button>
+        </div>
+      </section>
+
+      <section id="adSec">
+        <h2><span>Ad &amp; Tracker Blocker (EasyList / uBlock)</span><span id="adStats">0 rules</span></h2>
+        <label class="sw"><span>Enable Native Ad &amp; Tracker Blocking</span><input id="adblockOn" type="checkbox"></label>
+        <label class="sw"><span>Auto-update filter lists daily (EasyList, EasyPrivacy, uBlock)</span><input id="adAutoUpdate" type="checkbox"></label>
+        <div class="row">
+          <button class="mini aqua" id="adUpdateNow" type="button">Update Lists Now</button>
+          <button class="mini ghost" id="adOpenDash" type="button">Open uShield Logger</button>
+          <span class="note" id="adLastUpdated">Never updated (using baseline)</span>
+        </div>
+        <div class="msg" id="adMsg"></div>
+        <div class="list" id="adLists"></div>
+        <div class="row">
+          <input id="adCustomUrl" type="text" placeholder="Add custom filter list URL (https://.../list.txt)">
+          <button class="mini ghost" id="adAddCustom" type="button">Add List</button>
+        </div>
+        <div class="chips" id="adCustomChips"></div>
+        <div class="row">
+          <input id="adAllowHost" type="text" placeholder="Allowlist site to skip ad blocking (e.g. twitch.tv)">
+          <button class="mini ghost" id="adAddAllow" type="button">Allow Site</button>
+        </div>
+        <div class="chips" id="adAllowChips"></div>
+        <div class="note">Targeted filter excludes MEDIA/FONT so Twitch &amp; YouTube video streams bypass COM marshaling for full performance.</div>
+      </section>
+
+      <section id="searchSec">
+        <h2>Search engine</h2>
+        <div class="row">
+          <span style="min-width:160px;color:#9aa39f">Default search engine</span>
+          <select id="searchEngine">
+            <option value="duckduckgo">DuckDuckGo</option>
+            <option value="google">Google</option>
+            <option value="brave">Brave Search</option>
+            <option value="bing">Bing</option>
+            <option value="startpage">Startpage</option>
+            <option value="youtube">YouTube</option>
+          </select>
+        </div>
+        <div class="note">Used by both the address bar and the New Tab Page search bar. Click the search badge right inside the address bar to cycle engines anytime.</div>
+      </section>
+
+      <section id="privacySec">
+        <h2>Privacy and security</h2>
+        <label class="sw"><span>Clear browsing history automatically when closing SafeBrowse</span><input id="clearHistOnExit" type="checkbox"></label>
+        <div class="row">
+          <button class="mini ghost" id="privClearHist" type="button">Delete browsing history now</button>
+        </div>
+        <div class="note">Ghost Mode tabs run inside an isolated ephemeral profile wiped on startup and never save to History or Session Restore. All passwords and wallet secrets are encrypted with Windows DPAPI.</div>
+      </section>
+
+      <section id="startupSec">
+        <h2>On startup</h2>
+        <div class="row">
+          <select id="startupMode">
+            <option value="restore">Continue where you left off (restore tabs &amp; groups)</option>
+            <option value="newtab">Open the New Tab page</option>
+            <option value="url">Open a specific page</option>
+          </select>
+        </div>
+        <div class="row">
+          <input id="startupUrl" type="text" placeholder="Specific startup URL (e.g. https://twitch.tv)">
+          <button id="saveStartup" class="mini aqua" type="button">Save</button>
+        </div>
+      </section>
+
+      <section id="perfSec">
+        <h2>Performance (Memory Saver)</h2>
+        <div class="row">
+          <span style="min-width:160px;color:#9aa39f">Tab Auto-Sleep</span>
+          <select id="tabSleep">
+            <option value="0">Off (never hibernate)</option>
+            <option value="5">After 5 minutes idle</option>
+            <option value="15">After 15 minutes idle</option>
+            <option value="30">After 30 minutes idle</option>
+            <option value="60">After 1 hour idle</option>
+            <option value="120">After 2 hours idle</option>
+          </select>
+        </div>
+        <div class="note">Inactive background tabs hibernate to free renderer RAM (never touching active or audio-playing tabs). Click any sleeping tab to wake it.</div>
+      </section>
+
+      <section id="dlSec">
+        <h2>Downloads</h2>
+        <div class="row">
+          <span style="color:#9aa39f">Downloads are saved to your Windows <strong>Downloads</strong> folder.</span>
+          <button id="dlOpenBtn" class="mini aqua" type="button">Open Downloads Folder</button>
+        </div>
+      </section>
+
+      <section id="systemSec">
+        <h2>System &amp; Accessibility</h2>
+        <div class="note">Hardware video decoding &amp; H.264/AAC/VP9/AV1/Widevine DRM are provided natively by the Microsoft Edge WebView2 Evergreen Runtime with automatic Windows security updates.</div>
+        <div class="row">
+          <button id="sysZoomReset" class="mini ghost" type="button">Reset Zoom (100%)</button>
+          <button id="sysResetAll" class="mini" type="button">Reset All Settings to Default</button>
+        </div>
+      </section>
+
+      <section id="aboutSec">
+        <h2>About IMC SafeBrowse</h2>
+        <div class="note"><strong>IMC SafeBrowse</strong> — Version <span id="aboutVer">2026.12.1</span></div>
+        <div class="note">Stream-safe Windows browser powered by Rust + Microsoft Edge WebView2. Built-in Stream Safe, OBS Auto-On-Air, IMC uShield (EasyList/EasyPrivacy/uBlock), DPAPI Vault, editable toolbars, and native mouse gestures.</div>
+        <div class="row">
+          <button id="aboutMedia" class="mini aqua" type="button">Open Media &amp; Codec Diagnostics</button>
+        </div>
+      </section>
+
+      <section id="gestureSec">
+        <h2>Mouse Gestures &amp; Casting</h2>
+        <label class="sw"><span>Enable native right-click drag Mouse Gestures</span><input id="mouseGestures" type="checkbox"></label>
+        <div class="legend">
+          <div class="leg-item"><strong>← Left</strong> — Back</div>
+          <div class="leg-item"><strong>→ Right</strong> — Forward</div>
+          <div class="leg-item"><strong>↓ Down</strong> — Reload</div>
+          <div class="leg-item"><strong>↑ Up</strong> — Scroll Top</div>
+          <div class="leg-item"><strong>↓↑ Down-Up</strong> — Scroll Bottom</div>
+        </div>
+        <div class="row">
+          <button class="mini aqua" id="castBtn" type="button">Open Windows Cast (Win+K)</button>
+          <span class="note">Sites with built-in Chromecast/Remote Playback (like YouTube) also show their cast icon natively.</span>
+        </div>
+      </section>
+
+      <section id="themeSec">
+        <h2><span>Appearance &amp; Themes</span><span id="themeActiveLbl">IMC Studio</span></h2>
+        <label class="sw"><span>Show bookmarks bar</span><input id="showBmBarSet" type="checkbox"></label>
+        <div class="row">
+          <button id="themeCustTb" class="mini ghost" type="button">Customize Toolbars</button>
+        </div>
+        <div class="note">Default is Connected Folder tabs + Colored Group Chips. Download or import safe JSON theme extensions to swap colors &amp; tab shapes.</div>
+        <div class="list" id="themeList"></div>
+        <div class="row">
+          <input id="themeUrl" type="text" placeholder="Download theme extension URL (https://.../theme.json)">
+          <button id="downloadTheme" class="mini aqua" type="button">Download</button>
+          <button id="importThemeFile" class="mini ghost" type="button">Load JSON</button>
+        </div>
+        <div class="msg" id="themeMsg"></div>
+      </section>
+
+      <section id="afSec">
+        <h2><span>Autofill &amp; Passwords</span><span id="afCount">0 addresses</span></h2>
+        <div class="note">All sensitive fields (cards, IDs, passports, passkeys, passwords) are encrypted at rest with Windows DPAPI and masked here so nothing leaks on stream.</div>
+        <div class="af-cards" id="afCards"></div>
+        <div class="af-detail" id="afDetail">
+          <h2><span id="afDetailTitle">Category</span><button class="mini ghost" id="afDetailClose" type="button">Close</button></h2>
+          <div class="row" id="afGenericForm">
+            <input id="viTitle" type="text" placeholder="Label (e.g. Visa •••• 4242, Delta SkyMiles)">
+            <input id="viSub" type="text" placeholder="Details (e.g. Exp 12/29, status)">
+            <input id="viSecret" type="password" placeholder="Secret number / code (DPAPI encrypted)">
+            <button id="viAdd" class="mini aqua" type="button">Save</button>
+          </div>
+          <div class="list" id="afDetailList"></div>
+        </div>
+        <div style="height:1px;background:#2b3535;margin:4px 0"></div>
+        <div class="row">
+          <input id="afName" type="text" placeholder="Full Name">
+          <input id="afEmail" type="text" placeholder="Email">
+          <input id="afPhone" type="text" placeholder="Phone">
+        </div>
+        <div class="row">
+          <input id="afAddr" type="text" placeholder="Street Address">
+          <input id="afCity" type="text" placeholder="City">
+          <input id="afState" type="text" placeholder="State" style="flex:0 0 70px;min-width:60px">
+          <input id="afPostal" type="text" placeholder="ZIP" style="flex:0 0 84px;min-width:70px">
+          <button id="afAdd" class="mini aqua" type="button">Add Address</button>
+        </div>
+        <div class="list" id="afList"></div>
+      </section>
+
+      <section id="vaultSec">
+        <h2><span>DPAPI Password Vault</span><span id="vaultCount">0</span></h2>
+        <div class="note">Stored encrypted with Windows DPAPI (<code>b"IMC-SafeBrowse-vault-v1"</code>). Copy puts the password on your clipboard without showing it on stream.</div>
+        <div class="list" id="vaultList"></div>
+      </section>
+
+      <section id="histSec">
+        <h2><span>History</span><span id="histCount">0</span></h2>
+        <div class="row">
+          <input id="histFilter" type="text" placeholder="Search history...">
+          <button class="ghost mini" id="clearHist" type="button">Clear</button>
+        </div>
+        <div class="list" id="histList"></div>
+      </section>
+
+      <section id="extSec">
+        <h2>Chrome MV3 Extensions (WebView2) &amp; Native AGY Bridge</h2>
+        <div class="note">Browser extensions are <strong>enabled</strong> on the normal profile (disabled in Ghost Mode). Content-script, storage, scripting &amp; options-page MV3 extensions load below. Chrome-only APIs like <code>tabCapture</code> / <code>offscreen</code> / <code>chrome.debugger</code> and Firefox <code>.xpi</code> add-ons are unsupported by WebView2 — use built-in Stream Safe, Ad Blocker, Audio Routing &amp; the Native Bridge below.</div>
+        <div class="row">
+          <input id="extPath" type="text" placeholder="Folder path of unpacked MV3 extension (e.g. C:\...\dist\chrome)">
+          <button id="loadExt" class="mini" type="button">Load Unpacked</button>
+        </div>
+        <div class="msg" id="extMsg"></div>
+        <div class="list" id="extList"></div>
+        <div style="height:1px;background:#2b3535;margin:4px 0"></div>
+        <label class="sw"><span>Enable Native AGY SafeBrowse Bridge (loopback WebSocket)</span><input id="bridgeEnabled" type="checkbox"></label>
+        <div class="row">
+          <input id="bridgePort" type="number" min="1" max="65535" placeholder="8829">
+          <button id="bridgeSave" class="mini aqua" type="button">Save Bridge</button>
+          <span id="bridgeStatus" class="note" style="margin-left:auto">Bridge off</span>
+        </div>
+      </section>
+
+      <section id="importSec">
+        <h2>Import from Other Browsers &amp; Backup</h2>
+        <div class="note">Imports Bookmarks, History, Autofill Profiles, and saved Open Tabs directly from installed browsers.</div>
+        <div class="browsers" id="browsers"></div>
+        <div class="row">
+          <button class="ghost mini" id="importBookmarks" type="button">Bookmarks File</button>
+          <button class="ghost mini" id="importPasswords" type="button">Passwords CSV</button>
+          <button class="ghost mini" id="importAutofill" type="button">Autofill CSV</button>
+          <button class="aqua mini" id="exportBackup" type="button">Export Config Backup</button>
+          <button class="ghost mini" id="importBackup" type="button">Import Backup JSON</button>
+          <input id="filePick" type="file" hidden>
+        </div>
+        <div class="msg" id="importMsg"></div>
+      </section>
+    </main>
   </div>
-</header>
-<main>
-  <section id="obsSec">
-    <h2>OBS WebSocket v5 Auto-On-Air</h2>
-    <label class="sw"><span>Enable OBS Auto-On-Air</span><input id="obsEnabled" type="checkbox"></label>
-    <div class="row">
-      <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input id="obsOnStream" type="checkbox"> Live</label>
-      <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input id="obsOnRecord" type="checkbox"> Recording</label>
-      <span id="obsStatus" style="margin-left:auto;font-size:11px;color:#9aa39f">Off</span>
-    </div>
-    <div class="row">
-      <input id="obsPort" type="number" min="1" max="65535" placeholder="4455">
-      <input id="obsPass" type="password" placeholder="OBS password (saved with DPAPI)">
-      <button id="obsSave" type="button">Save</button>
-    </div>
-  </section>
-
-  <section>
-    <h2>Privacy &amp; Shield Rules</h2>
-    <label class="sw"><span>Strict Mode (shield everything except Allowlist)</span><input id="strictMode" type="checkbox"></label>
-    <label class="sw"><span>Cloak &amp; blur address bar while On Air</span><input id="cloakUrl" type="checkbox"></label>
-    <label class="sw"><span>Native Ad &amp; Tracker Blocking (<span id="adCount">0</span> domains)</span><input id="adblockOn" type="checkbox"></label>
-    <div class="note">Targeted filter excludes MEDIA/FONT so Twitch &amp; YouTube video streams bypass COM marshaling for full performance.</div>
-  </section>
-
-  <section>
-    <h2><span>Blocked Sites &amp; Per-Site Level</span><span id="blockCount">0</span></h2>
-    <div class="row">
-      <input id="newHost" type="text" placeholder="Add domain (e.g. bank.com)">
-      <button id="addHost" class="mini" type="button">Add</button>
-    </div>
-    <div class="list" id="blockList"></div>
-  </section>
-
-  <section>
-    <h2>Names &amp; Addresses to Blur</h2>
-    <div class="row">
-      <input id="newTerm" type="text" placeholder="Name, street, phone...">
-      <button id="addTerm" class="mini" type="button">Add</button>
-    </div>
-    <div class="chips" id="terms"></div>
-  </section>
-
-  <section>
-    <h2>Import from Other Browsers (Zero CSV)</h2>
-    <div class="browsers" id="browsers"></div>
-    <div class="row">
-      <button class="ghost mini" id="importBookmarks" type="button">Bookmarks File</button>
-      <button class="ghost mini" id="importPasswords" type="button">Passwords CSV</button>
-      <button class="ghost mini" id="importAutofill" type="button">Autofill CSV (+ Blur)</button>
-      <input id="filePick" type="file" hidden>
-    </div>
-    <div class="msg" id="importMsg"></div>
-  </section>
-
-  <section>
-    <h2><span>History</span><span id="histCount">0</span></h2>
-    <div class="row">
-      <input id="histFilter" type="text" placeholder="Search history...">
-      <button class="ghost mini" id="clearHist" type="button">Clear</button>
-    </div>
-    <div class="list" id="histList"></div>
-  </section>
-
-  <section>
-    <h2><span>DPAPI Password Vault</span><span id="vaultCount">0</span></h2>
-    <div class="note">Stored encrypted with Windows DPAPI (<code>b"IMC-SafeBrowse-vault-v1"</code>). Copy puts the password on your clipboard without showing it on stream.</div>
-    <div class="list" id="vaultList"></div>
-  </section>
-
-  <section>
-    <h2>Chrome MV3 Extensions (WebView2)</h2>
-    <div class="note">Supports unpacked MV3 content scripts, storage, scripting &amp; options pages. Chrome-only APIs like <code>tabCapture</code> / <code>offscreen</code> and Firefox <code>.xpi</code> add-ons are unsupported — use built-in Stream Safe &amp; Audio Routing instead.</div>
-    <div class="row">
-      <input id="extPath" type="text" placeholder="Folder path of unpacked MV3 extension (e.g. C:\...\dist\chrome)">
-      <button id="loadExt" class="mini" type="button">Load Unpacked</button>
-    </div>
-    <div class="msg" id="extMsg"></div>
-  </section>
-</main>
+</div>
 <script>
 (function () {
   const post = (m) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m);
   const $ = (id) => document.getElementById(id);
   let pickKind = '';
   let lastHistory = [];
+
+  function showPage(targetId) {
+    let pageId = targetId || 'streamSec';
+    if (pageId === 'vaultSec') pageId = 'afSec';
+    document.querySelectorAll('.nav-item').forEach((b) => {
+      b.classList.toggle('active', b.dataset.target === pageId);
+    });
+    document.querySelectorAll('main > section').forEach((sec) => {
+      const show = sec.id === pageId || (pageId === 'afSec' && sec.id === 'vaultSec');
+      sec.classList.toggle('page-visible', show);
+    });
+    const main = $('mainPane');
+    if (main) main.scrollTop = 0;
+  }
+
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => showPage(btn.dataset.target));
+  });
+  showPage('streamSec');
 
   function drawHistory() {
     const q = ($('histFilter').value || '').toLowerCase().trim();
@@ -151,7 +399,29 @@
     }
   }
 
+  function renderChips(elId, items, cmd, key) {
+    const box = $(elId);
+    box.textContent = '';
+    for (const v of (items || [])) {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      const txt = document.createElement('span');
+      txt.textContent = v;
+      const x = document.createElement('button');
+      x.type = 'button'; x.textContent = '×';
+      const msg = { cmd }; msg[key] = v;
+      x.addEventListener('click', () => post(msg));
+      chip.append(txt, x);
+      box.appendChild(chip);
+    }
+  }
+
   window.__applySettings = function (s) {
+    if (s.activeThemeVars) {
+      for (const [k, v] of Object.entries(s.activeThemeVars)) {
+        document.documentElement.style.setProperty(k, v);
+      }
+    }
     $('obsEnabled').checked = !!s.obsEnabled;
     $('obsOnStream').checked = s.obsOnStream !== false;
     $('obsOnRecord').checked = s.obsOnRecord !== false;
@@ -162,10 +432,51 @@
 
     $('strictMode').checked = !!s.strict;
     $('cloakUrl').checked = s.cloakUrl !== false;
-    $('adblockOn').checked = s.adblockEnabled !== false;
-    $('adCount').textContent = String(s.adblockCount || 0);
+    $('cloakTabTitles').checked = s.cloakTabTitles !== false;
+    $('mouseGestures').checked = s.mouseGestures !== false;
+    $('searchEngine').value = s.searchEngine || 'duckduckgo';
+    $('tabSleep').value = String(s.tabSleepMinutes != null ? s.tabSleepMinutes : 30);
+    $('clearHistOnExit').checked = !!s.clearHistoryOnExit;
+    $('showBmBarSet').checked = s.showBookmarksBar !== false;
+    $('startupMode').value = s.startupMode || 'restore';
+    if (document.activeElement !== $('startupUrl')) $('startupUrl').value = s.startupUrl || '';
+    if (s.version) $('aboutVer').textContent = s.version;
 
-    // Blocked sites + per-site shield level
+    $('adblockOn').checked = s.adblockEnabled !== false;
+    $('adAutoUpdate').checked = s.adblockAutoUpdate !== false;
+    $('adStats').textContent = (s.adblockCount || 0).toLocaleString() + ' rules • ' + (s.adblockHits || 0) + ' blocked';
+    if (s.adblockMsg != null) $('adMsg').textContent = s.adblockMsg;
+    $('adLastUpdated').textContent = s.adblockLastUpdatedLabel || 'Never updated (using baseline)';
+
+    const adListsEl = $('adLists');
+    adListsEl.textContent = '';
+    for (const l of (s.adblockLists || [])) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!l.enabled;
+      cb.addEventListener('change', () => post({ cmd: 'toggleAdblockList', id: l.id, enabled: cb.checked }));
+      const name = document.createElement('span');
+      name.className = 'txt';
+      name.textContent = l.name + (l.ruleCount ? ' (' + l.ruleCount.toLocaleString() + ')' : '');
+      name.title = l.error || l.url;
+      lbl.append(cb, name);
+      row.appendChild(lbl);
+      if (l.error) {
+        const err = document.createElement('span');
+        err.style.cssText = 'color:#EC4624;font-size:10px';
+        err.textContent = 'ERR'; err.title = l.error;
+        row.appendChild(err);
+      }
+      adListsEl.appendChild(row);
+    }
+    renderChips('adCustomChips', s.adblockCustomUrls, 'removeAdblockCustomUrl', 'url');
+    renderChips('adAllowChips', s.adblockAllowlist, 'removeAdblockAllow', 'host');
+    renderChips('allowChips', s.allowlist, 'removeAllowHost', 'host');
+    renderChips('terms', s.redactTerms, 'removeTerm', 'term');
+
     const bl = s.blocklist || [];
     const levels = s.siteLevels || {};
     $('blockCount').textContent = String(bl.length);
@@ -175,13 +486,10 @@
       const row = document.createElement('div');
       row.className = 'item';
       const txt = document.createElement('span');
-      txt.className = 'txt';
-      txt.textContent = h;
+      txt.className = 'txt'; txt.textContent = h;
       const sel = document.createElement('select');
       for (const [val, lbl] of [['cover', 'Cover'], ['blur', 'Blur'], ['redact', 'Redact']]) {
-        const o = document.createElement('option');
-        o.value = val; o.textContent = lbl;
-        sel.appendChild(o);
+        const o = document.createElement('option'); o.value = val; o.textContent = lbl; sel.appendChild(o);
       }
       sel.value = levels[h] || 'cover';
       sel.addEventListener('change', () => post({ cmd: 'setSiteLevel', host: h, level: sel.value }));
@@ -192,53 +500,217 @@
       blEl.appendChild(row);
     }
 
-    // Browsers
+    const afs = s.autofill || [];
+    $('afCount').textContent = String(afs.length) + ' addresses';
+
+    // Render Chrome-style 6-card Autofill & Passwords dashboard
+    const vaultItems = s.vaultItems || [];
+    const loginsCount = (s.vault || []).length;
+    const countCat = (c) => vaultItems.filter((x) => x.category === c).length;
+    const CARDS = [
+      { head: 'Password Manager', items: [
+        { id: '__passwords__', label: 'Passwords', count: loginsCount, icon: 'M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0z' },
+        { id: 'passkeys', label: 'Passkeys', count: countCat('passkeys'), icon: 'M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0M6 21v-2a4 4 0 0 1 4 -4h3M19 16v3M19 22v.01' },
+      ]},
+      { head: 'Payments', items: [
+        { id: 'cards', label: 'Credit & debit cards', count: countCat('cards'), icon: 'M3 5m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3zM3 10l18 0M7 15l.01 0M11 15l2 0' },
+        { id: 'paylater', label: 'Pay later', count: countCat('paylater'), icon: 'M6 5h12l-6 7l-6 -7M6 19h12l-6 -7l-6 7' },
+        { id: 'loyalty', label: 'Loyalty cards', count: countCat('loyalty'), icon: 'M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z' },
+      ]},
+      { head: 'Contact info', items: [
+        { id: '__addresses__', label: 'Addresses', count: afs.length, icon: 'M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10zM3 7l9 6l9 -6' },
+      ]},
+      { head: 'Identity docs', items: [
+        { id: 'drivers_license', label: "Driver's licenses", count: countCat('drivers_license'), icon: 'M3 4m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3zM9 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M15 8l2 0M15 12l2 0M7 16l10 0' },
+        { id: 'identity_card', label: 'Identity cards', count: countCat('identity_card'), icon: 'M3 4m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3zM9 10l0 2M15 10l2 0M15 14l2 0' },
+        { id: 'passport', label: 'Passports', count: countCat('passport'), icon: 'M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1zM12 11m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0' },
+      ]},
+      { head: 'Travel', items: [
+        { id: 'travel', label: 'Travel info', count: countCat('travel'), icon: 'M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0M6 21v-2a4 4 0 0 1 4 -4h3M15 19l2 2l4 -4' },
+        { id: 'vehicle', label: 'Vehicles', count: countCat('vehicle'), icon: 'M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15' },
+      ]},
+      { head: 'Shopping', items: [
+        { id: 'orders', label: 'Orders', count: countCat('orders'), icon: 'M6.331 8h11.339a2 2 0 0 1 1.977 2.304l-1.255 8.152a3 3 0 0 1 -2.966 2.544h-6.852a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304zM9 11v-5a3 3 0 0 1 6 0v5' },
+        { id: 'shipments', label: 'Shipments', count: countCat('shipments'), icon: 'M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5' },
+      ]},
+    ];
+    const cardsBox = $('afCards');
+    cardsBox.textContent = '';
+    const svgNs = 'http://www.w3.org/2000/svg';
+    for (const c of CARDS) {
+      const card = document.createElement('div');
+      card.className = 'af-card';
+      const head = document.createElement('div');
+      head.className = 'af-card-head';
+      head.textContent = c.head;
+      const grid = document.createElement('div');
+      grid.className = 'af-grid';
+      for (const it of c.items) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'af-tile' + (window.__activeVaultCat === it.id ? ' active' : '');
+        const svg = document.createElementNS(svgNs, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.8');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        const p = document.createElementNS(svgNs, 'path');
+        p.setAttribute('d', it.icon);
+        svg.appendChild(p);
+        const lbl = document.createElement('span');
+        lbl.textContent = it.label;
+        const cnt = document.createElement('span');
+        cnt.className = 'af-cnt';
+        cnt.textContent = '(' + it.count + ')';
+        btn.append(svg, lbl, cnt);
+        btn.addEventListener('click', () => {
+          if (it.id === '__passwords__') {
+            document.getElementById('vaultSec').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (it.id === '__addresses__') {
+            document.getElementById('afList').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            window.__activeVaultCat = it.id;
+            window.__activeVaultLabel = it.label;
+            renderVaultDetail(vaultItems);
+            window.__applySettings(s);
+          }
+        });
+        grid.appendChild(btn);
+      }
+      card.append(head, grid);
+      cardsBox.appendChild(card);
+    }
+    if (window.__activeVaultCat) renderVaultDetail(vaultItems);
+
+    function renderVaultDetail(all) {
+      const cat = window.__activeVaultCat;
+      const box = $('afDetail');
+      if (!cat) { box.classList.remove('open'); return; }
+      box.classList.add('open');
+      $('afDetailTitle').textContent = window.__activeVaultLabel || cat;
+      const listEl = $('afDetailList');
+      listEl.textContent = '';
+      for (const item of all.filter((x) => x.category === cat)) {
+        const row = document.createElement('div');
+        row.className = 'item';
+        const txt = document.createElement('span');
+        txt.className = 'txt';
+        txt.textContent = item.title + (item.subtitle ? (' — ' + item.subtitle) : '') + (item.has_secret ? ' • [DPAPI]' : '');
+        row.appendChild(txt);
+        if (item.has_secret) {
+          const cp = document.createElement('button');
+          cp.type = 'button'; cp.className = 'mini ghost'; cp.textContent = 'Copy Secret';
+          cp.addEventListener('click', () => post({ cmd: 'copyVaultItem', id: item.id }));
+          row.appendChild(cp);
+        }
+        const rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'mini ghost'; rm.textContent = '×';
+        rm.addEventListener('click', () => post({ cmd: 'deleteVaultItem', id: item.id }));
+        row.appendChild(rm);
+        listEl.appendChild(row);
+      }
+    }
+    const afEl = $('afList');
+    afEl.textContent = '';
+    for (const p of afs) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      const parts = [p.name, p.email, p.phone, [p.address, p.city, p.state, p.postal].filter(Boolean).join(', ')].filter(Boolean);
+      txt.textContent = parts.join(' • ') || '(empty profile)';
+      txt.title = parts.join('\n');
+      const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'mini ghost'; cp.textContent = 'Copy';
+      cp.addEventListener('click', () => post({ cmd: 'copyAutofill', id: p.id }));
+      const blBtn = document.createElement('button'); blBtn.type = 'button'; blBtn.className = 'mini ghost'; blBtn.textContent = '+Blur';
+      blBtn.addEventListener('click', () => post({ cmd: 'blurAutofill', id: p.id }));
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'mini ghost'; rm.textContent = '×';
+      rm.addEventListener('click', () => post({ cmd: 'deleteAutofill', id: p.id }));
+      row.append(txt, cp, blBtn, rm);
+      afEl.appendChild(row);
+    }
+
+    const themes = s.themes || [];
+    const activeTheme = s.activeTheme || 'imc-default';
+    const thActiveObj = themes.find((t) => t.id === activeTheme);
+    $('themeActiveLbl').textContent = thActiveObj ? thActiveObj.name : activeTheme;
+    if (s.themeMsg != null) $('themeMsg').textContent = s.themeMsg;
+    const thEl = $('themeList');
+    thEl.textContent = '';
+    for (const t of themes) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      txt.textContent = t.name + ' • ' + (t.tab_shape || 'folder') + (t.description ? (' — ' + t.description) : '');
+      const act = document.createElement('button');
+      act.type = 'button';
+      act.className = 'mini ' + (t.id === activeTheme ? 'aqua' : 'ghost');
+      act.textContent = t.id === activeTheme ? 'Active' : 'Apply';
+      act.disabled = t.id === activeTheme;
+      act.addEventListener('click', () => post({ cmd: 'setTheme', id: t.id }));
+      row.append(txt, act);
+      if (!t.builtin) {
+        const rm = document.createElement('button');
+        rm.type = 'button'; rm.className = 'mini ghost'; rm.textContent = '×';
+        rm.addEventListener('click', () => post({ cmd: 'removeTheme', id: t.id }));
+        row.appendChild(rm);
+      }
+      thEl.appendChild(row);
+    }
+
     const br = $('browsers');
     br.textContent = '';
     for (const name of (s.browsers || [])) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'mini';
-      b.textContent = 'Import ' + name + ' (Zero CSV)';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mini';
+      b.textContent = 'Import ' + name;
       b.addEventListener('click', () => post({ cmd: 'importBrowserAll', browser: name }));
       br.appendChild(b);
+      const ot = document.createElement('button'); ot.type = 'button'; ot.className = 'mini ghost';
+      ot.textContent = name + ' Open Tabs';
+      ot.addEventListener('click', () => post({ cmd: 'importBrowserOpenTabs', browser: name }));
+      br.appendChild(ot);
     }
 
     if (s.importMsg != null) $('importMsg').textContent = s.importMsg;
     if (s.extMsg != null) $('extMsg').textContent = s.extMsg;
-
-    // Terms
-    const tl = $('terms');
-    tl.textContent = '';
-    for (const t of (s.redactTerms || [])) {
-      const chip = document.createElement('span');
-      chip.className = 'chip';
+    const extEl = $('extList');
+    extEl.textContent = '';
+    for (const ext of (s.extensions || [])) {
+      const row = document.createElement('div');
+      row.className = 'item';
       const txt = document.createElement('span');
-      txt.textContent = t;
-      const x = document.createElement('button');
-      x.type = 'button'; x.textContent = '×';
-      x.addEventListener('click', () => post({ cmd: 'removeTerm', term: t }));
-      chip.append(txt, x);
-      tl.appendChild(chip);
+      txt.className = 'txt';
+      txt.textContent = ext.name;
+      txt.title = ext.path;
+      const pin = document.createElement('button');
+      pin.type = 'button'; pin.className = 'mini aqua'; pin.textContent = 'Add to Toolbar';
+      pin.addEventListener('click', () => post({ cmd: 'pinExtension', id: ext.id }));
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'mini ghost'; rm.textContent = '×';
+      rm.addEventListener('click', () => post({ cmd: 'removeExtension', id: ext.id }));
+      row.append(txt, pin, rm);
+      extEl.appendChild(row);
     }
+    $('bridgeEnabled').checked = !!s.bridgeEnabled;
+    if (document.activeElement !== $('bridgePort')) $('bridgePort').value = s.bridgePort || 8829;
+    $('bridgeStatus').textContent = s.bridgeStatus || (s.bridgeEnabled ? 'Waiting for bridge...' : 'Bridge off');
 
-    // History
     lastHistory = s.history || [];
     drawHistory();
 
-    // Vault
     const logins = s.vault || [];
     $('vaultCount').textContent = String(logins.length);
     const vl = $('vaultList');
     vl.textContent = '';
     for (let i = 0; i < logins.length; i++) {
       const l = logins[i];
-      const row = document.createElement('div');
-      row.className = 'item';
-      const txt = document.createElement('span');
-      txt.className = 'txt';
+      const row = document.createElement('div'); row.className = 'item';
+      const txt = document.createElement('span'); txt.className = 'txt';
       txt.textContent = l.name + ' (' + l.username + ')';
-      const cp = document.createElement('button');
-      cp.type = 'button'; cp.className = 'mini ghost'; cp.textContent = 'Copy PW';
+      const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'mini ghost'; cp.textContent = 'Copy PW';
       cp.addEventListener('click', () => post({ cmd: 'copyVaultPw', index: i }));
       row.append(txt, cp);
       vl.appendChild(row);
@@ -247,6 +719,10 @@
 
   $('close').addEventListener('click', () => post({ cmd: 'closeSettings' }));
   $('openMedia').addEventListener('click', () => post({ cmd: 'openMedia' }));
+  $('openBookmarks').addEventListener('click', () => post({ cmd: 'openBookmarks' }));
+  $('openCustomize').addEventListener('click', () => post({ cmd: 'openCustomize' }));
+  $('castBtn').addEventListener('click', () => post({ cmd: 'cast' }));
+
   $('obsSave').addEventListener('click', () => post({
     cmd: 'saveObs',
     enabled: $('obsEnabled').checked,
@@ -259,38 +735,119 @@
 
   $('strictMode').addEventListener('change', () => post({ cmd: 'setFlag', key: 'strict', value: $('strictMode').checked }));
   $('cloakUrl').addEventListener('change', () => post({ cmd: 'setFlag', key: 'cloak_url', value: $('cloakUrl').checked }));
+  $('cloakTabTitles').addEventListener('change', () => post({ cmd: 'setFlag', key: 'cloak_tab_titles', value: $('cloakTabTitles').checked }));
+  $('mouseGestures').addEventListener('change', () => post({ cmd: 'setFlag', key: 'mouse_gestures', value: $('mouseGestures').checked }));
+  $('searchEngine').addEventListener('change', () => post({ cmd: 'setSearchEngine', engine: $('searchEngine').value }));
+  $('tabSleep').addEventListener('change', () => post({ cmd: 'setTabSleep', minutes: Number($('tabSleep').value) || 0 }));
+  $('clearHistOnExit').addEventListener('change', () => post({ cmd: 'setFlag', key: 'clear_history_on_exit', value: $('clearHistOnExit').checked }));
+  $('showBmBarSet').addEventListener('change', () => post({ cmd: 'setFlag', key: 'show_bookmarks_bar', value: $('showBmBarSet').checked }));
+  $('privClearHist').addEventListener('click', () => post({ cmd: 'clearHistory' }));
+  $('themeCustTb').addEventListener('click', () => post({ cmd: 'openCustomize' }));
+  $('saveStartup').addEventListener('click', () => post({ cmd: 'saveStartup', mode: $('startupMode').value, url: $('startupUrl').value.trim() }));
+  $('startupMode').addEventListener('change', () => $('saveStartup').click());
+  $('dlOpenBtn').addEventListener('click', () => post({ cmd: 'openDownloads' }));
+  $('sysZoomReset').addEventListener('click', () => post({ cmd: 'zoomReset' }));
+  $('sysResetAll').addEventListener('click', () => { if (confirm('Reset all IMC SafeBrowse settings to defaults?')) post({ cmd: 'resetAllSettings' }); });
+  $('aboutMedia').addEventListener('click', () => post({ cmd: 'openMedia' }));
+
   $('adblockOn').addEventListener('change', () => post({ cmd: 'setFlag', key: 'adblock_enabled', value: $('adblockOn').checked }));
+  $('adAutoUpdate').addEventListener('change', () => post({ cmd: 'setFlag', key: 'adblock_auto_update', value: $('adAutoUpdate').checked }));
+  $('adUpdateNow').addEventListener('click', () => post({ cmd: 'updateAdblockNow' }));
+  $('adOpenDash').addEventListener('click', () => post({ cmd: 'openUrl', url: 'https://imc-ui.local/adblock.html' }));
+  $('adAddCustom').addEventListener('click', () => {
+    const u = $('adCustomUrl').value.trim();
+    if (u) { post({ cmd: 'addAdblockCustomUrl', url: u }); $('adCustomUrl').value = ''; }
+  });
+  $('adAddAllow').addEventListener('click', () => {
+    const h = $('adAllowHost').value.trim();
+    if (h) { post({ cmd: 'addAdblockAllow', host: h }); $('adAllowHost').value = ''; }
+  });
 
   $('addHost').addEventListener('click', () => {
     const h = $('newHost').value.trim();
     if (h) { post({ cmd: 'addHost', host: h }); $('newHost').value = ''; }
   });
-  $('newHost').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addHost').click(); });
-
+  $('addAllow').addEventListener('click', () => {
+    const h = $('newAllow').value.trim();
+    if (h) { post({ cmd: 'addAllowHost', host: h }); $('newAllow').value = ''; }
+  });
   $('addTerm').addEventListener('click', () => {
     const t = $('newTerm').value.trim();
     if (t.length >= 2) { post({ cmd: 'addTerm', term: t }); $('newTerm').value = ''; }
   });
-  $('newTerm').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addTerm').click(); });
+
+  $('afDetailClose').addEventListener('click', () => {
+    window.__activeVaultCat = '';
+    $('afDetail').classList.remove('open');
+  });
+  $('viAdd').addEventListener('click', () => {
+    const cat = window.__activeVaultCat;
+    const title = $('viTitle').value.trim();
+    if (!cat || !title) return;
+    post({
+      cmd: 'addVaultItem',
+      category: cat,
+      title,
+      subtitle: $('viSub').value.trim(),
+      secret: $('viSecret').value,
+    });
+    $('viTitle').value = ''; $('viSub').value = ''; $('viSecret').value = '';
+  });
+
+  $('afAdd').addEventListener('click', () => {
+    const p = {
+      name: $('afName').value.trim(),
+      email: $('afEmail').value.trim(),
+      phone: $('afPhone').value.trim(),
+      address: $('afAddr').value.trim(),
+      city: $('afCity').value.trim(),
+      state: $('afState').value.trim(),
+      postal: $('afPostal').value.trim(),
+    };
+    if (p.name || p.email || p.phone || p.address) {
+      post({ cmd: 'addAutofill', profile: p });
+      for (const id of ['afName', 'afEmail', 'afPhone', 'afAddr', 'afCity', 'afState', 'afPostal']) $(id).value = '';
+    }
+  });
 
   $('histFilter').addEventListener('input', drawHistory);
   $('clearHist').addEventListener('click', () => post({ cmd: 'clearHistory' }));
-
   $('loadExt').addEventListener('click', () => {
     const p = $('extPath').value.trim();
     if (p) post({ cmd: 'loadExtension', path: p });
   });
+  $('bridgeSave').addEventListener('click', () => post({
+    cmd: 'saveBridge',
+    enabled: $('bridgeEnabled').checked,
+    port: Number($('bridgePort').value) || 8829
+  }));
+  $('bridgeEnabled').addEventListener('change', () => $('bridgeSave').click());
+  $('exportBackup').addEventListener('click', () => post({ cmd: 'exportBackup' }));
 
   function startPick(kind, accept) { pickKind = kind; $('filePick').accept = accept; $('filePick').click(); }
   $('importBookmarks').addEventListener('click', () => startPick('bookmarks', '.html,.htm,.json'));
   $('importPasswords').addEventListener('click', () => startPick('passwords', '.csv'));
   $('importAutofill').addEventListener('click', () => startPick('autofill', '.csv'));
+  $('importThemeFile').addEventListener('click', () => startPick('theme', '.json'));
+  $('importBackup').addEventListener('click', () => startPick('backup', '.json'));
+  $('downloadTheme').addEventListener('click', () => {
+    const u = $('themeUrl').value.trim();
+    if (u) { post({ cmd: 'downloadTheme', url: u }); $('themeUrl').value = ''; }
+  });
   $('filePick').addEventListener('change', async () => {
     const f = $('filePick').files && $('filePick').files[0];
     if (!f) return;
     post({ cmd: 'importFile', kind: pickKind, text: await f.text() });
     $('filePick').value = '';
   });
+
+  window.__scrollToSection = function (id) {
+    showPage(id);
+    if (id === 'vaultSec') {
+      const el = document.getElementById('vaultSec');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   post({ cmd: 'settingsReady' });
 })();

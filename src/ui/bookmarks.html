@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IMC SafeBrowse — Bookmark Manager</title>
+<style>
+  :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#46504f; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--iron); color: var(--cream); font: 12.5px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; overflow: hidden; }
+  .shell { display: grid; grid-template-rows: 46px 1fr; height: 100%; }
+  header { background: var(--iron-dd); padding: 0 14px; display: flex; align-items: center; gap: 10px; border-bottom: 3px solid var(--aqua); }
+  .brand { font-weight: 700; letter-spacing: 2px; font-size: 12px; white-space: nowrap; }
+  .search { flex: 1; max-width: 380px; background: var(--iron-d); border: 1.5px solid var(--line); border-radius: 6px; color: var(--cream); font: inherit; font-size: 12px; padding: 5px 10px; outline: 0; }
+  .search:focus { border-color: var(--aqua); }
+  .h-acts { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  button { font: inherit; font-weight: 700; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; padding: 6px 10px; border: 0; border-radius: 5px; background: var(--heat); color: var(--iron-dd); cursor: pointer; white-space: nowrap; }
+  button:hover { filter: brightness(1.1); }
+  button.ghost { background: transparent; color: var(--cream); outline: 1.5px solid var(--line); outline-offset: -1.5px; }
+  button.aqua { background: var(--aqua); color: var(--iron-dd); }
+  button.danger { background: var(--rust); color: #fff; }
+  button.mini { padding: 4px 8px; font-size: 10.5px; }
+  .ico-btn { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; background: transparent; border: 0; border-radius: 4px; color: var(--muted); cursor: pointer; flex-shrink: 0; }
+  .ico-btn:hover { background: rgba(255,255,255,.08); color: var(--cream); }
+  .ico-btn.del:hover { color: var(--rust); }
+  .ico-btn.aqua:hover { color: var(--aqua); }
+  .ico { width: 15px; height: 15px; display: block; pointer-events: none; }
+  .body { display: grid; grid-template-columns: 230px 1fr; min-height: 0; height: 100%; }
+  aside { background: var(--iron-d); border-right: 1px solid #2b3535; display: flex; flex-direction: column; min-height: 0; padding: 10px 8px; gap: 8px; }
+  .side-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--aqua); }
+  .folders { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 2px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .f-item { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 12px; min-width: 0; }
+  .f-item:hover { background: rgba(255,255,255,.06); color: var(--cream); }
+  .f-item.active { background: var(--iron); color: var(--cream); border-left: 2.5px solid var(--aqua); }
+  .f-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .f-cnt { font-size: 10.5px; color: #7f8a86; }
+  .f-actions { display: flex; gap: 4px; padding-top: 6px; border-top: 1px solid #2b3535; flex-wrap: wrap; }
+  main { display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; gap: 10px; overflow: hidden; }
+  .form { background: var(--iron-d); border-left: 3px solid var(--aqua); padding: 10px 12px; display: none; gap: 8px; }
+  .form.open { display: grid; }
+  .form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .form input { flex: 1; min-width: 160px; background: var(--iron-dd); border: 1.5px solid var(--line); border-radius: 5px; color: var(--cream); font: inherit; font-size: 12px; padding: 5px 8px; outline: 0; }
+  .form input:focus { border-color: var(--aqua); }
+  .msg { font-size: 11.5px; color: var(--aqua); min-height: 15px; }
+  .list { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 4px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--iron-d); border-radius: 5px; min-width: 0; }
+  .row:hover { background: #1e2626; }
+  .row-info { flex: 1; min-width: 0; cursor: pointer; display: grid; gap: 1px; }
+  .row-title { font-weight: 600; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-info:hover .row-title { color: var(--aqua); }
+  .row-url { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 99px; background: var(--iron-dd); border: 1px solid #35403f; color: var(--aqua); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+  .empty { padding: 36px 20px; text-align: center; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="brand">BOOKMARKS</span>
+    <input class="search" id="search" type="text" placeholder="Search title, URL, or folder...">
+    <div class="h-acts">
+      <button class="mini aqua" id="addBtn" type="button">+ Add</button>
+      <button class="mini ghost" id="exportBtn" type="button">Export HTML</button>
+      <button class="mini ghost" id="closeBtn" type="button">Close</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside>
+      <div class="side-head"><span>Folders</span></div>
+      <div class="folders" id="folders"></div>
+      <div class="f-actions">
+        <button class="mini ghost" id="renameFolderBtn" type="button" style="flex:1">Rename</button>
+        <button class="mini ghost" id="deleteFolderBtn" type="button" style="flex:1">Unfile</button>
+      </div>
+    </aside>
+    <main>
+      <div class="form" id="editForm">
+        <div class="form-row">
+          <input id="fTitle" type="text" placeholder="Title">
+          <input id="fUrl" type="text" placeholder="https://example.com">
+          <input id="fFolder" type="text" list="folderSuggestions" placeholder="Folder (blank = Bookmarks Bar)">
+          <datalist id="folderSuggestions"></datalist>
+        </div>
+        <div class="form-row">
+          <button class="mini aqua" id="saveBmBtn" type="button">Save Bookmark</button>
+          <button class="mini ghost" id="cancelBmBtn" type="button">Cancel</button>
+        </div>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="list" id="list"></div>
+    </main>
+  </div>
+</div>
+<script>
+(function () {
+  const post = (m) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m);
+  const $ = (id) => document.getElementById(id);
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function tabler(paths) {
+    const s = document.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('class', 'ico');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    for (const d of paths) {
+      const p = document.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', d);
+      s.appendChild(p);
+    }
+    return s;
+  }
+  const P_BM = ['M18 7v14l-6 -4l-6 4v-14a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4z'];
+  const P_FOLDER = ['M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2'];
+  const P_EXT = ['M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6', 'M11 13l9 -9', 'M15 4h5v5'];
+  const P_GHOST = ['M5 11a7 7 0 0 1 14 0v7a1.78 1.78 0 0 1 -3.1 1.4a1.65 1.65 0 0 0 -2.6 0a1.65 1.65 0 0 1 -2.6 0a1.65 1.65 0 0 0 -2.6 0a1.78 1.78 0 0 1 -3.1 -1.4v-7', 'M10 10l.01 0', 'M14 10l.01 0'];
+  const P_UP = ['M12 5l0 14', 'M18 11l-6 -6', 'M6 11l6 -6'];
+  const P_DOWN = ['M12 5l0 14', 'M18 13l-6 6', 'M6 13l6 6'];
+  const P_EDIT = ['M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1', 'M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z', 'M16 5l3 3'];
+  const P_TRASH = ['M4 7l16 0', 'M10 11l0 6', 'M14 11l0 6', 'M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12', 'M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3'];
+
+  let bookmarks = [];
+  let selectedFolder = '__ALL__';
+  let editingId = null;
+
+  function uniqueFolders() {
+    const map = new Map();
+    for (const b of bookmarks) {
+      const f = (b.folder || '').trim();
+      if (f) map.set(f, (map.get(f) || 0) + 1);
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }
+
+  function renderFolders() {
+    const box = $('folders');
+    box.textContent = '';
+    const dl = $('folderSuggestions');
+    dl.textContent = '';
+
+    const makeItem = (key, label, count, isFolder) => {
+      const el = document.createElement('div');
+      el.className = 'f-item' + (selectedFolder === key ? ' active' : '');
+      const ico = tabler(isFolder ? P_FOLDER : P_BM);
+      const name = document.createElement('span');
+      name.className = 'f-name';
+      name.textContent = label;
+      const cnt = document.createElement('span');
+      cnt.className = 'f-cnt';
+      cnt.textContent = String(count);
+      el.append(ico, name, cnt);
+      el.addEventListener('click', () => {
+        selectedFolder = key;
+        renderFolders();
+        renderList();
+      });
+      return el;
+    };
+
+    const barCount = bookmarks.filter((b) => !(b.folder || '').trim()).length;
+    box.appendChild(makeItem('__ALL__', 'All Bookmarks', bookmarks.length, false));
+    box.appendChild(makeItem('__BAR__', 'Bookmarks Bar', barCount, false));
+
+    for (const [folder, cnt] of uniqueFolders()) {
+      box.appendChild(makeItem(folder, folder, cnt, true));
+      const opt = document.createElement('option');
+      opt.value = folder;
+      dl.appendChild(opt);
+    }
+
+    const canEditFolder = selectedFolder !== '__ALL__' && selectedFolder !== '__BAR__';
+    $('renameFolderBtn').disabled = !canEditFolder;
+    $('deleteFolderBtn').disabled = !canEditFolder;
+  }
+
+  function openForm(bm) {
+    editingId = bm ? bm.id : null;
+    $('fTitle').value = bm ? bm.title : '';
+    $('fUrl').value = bm ? bm.url : '';
+    $('fFolder').value = bm ? (bm.folder || '') : (selectedFolder !== '__ALL__' && selectedFolder !== '__BAR__' ? selectedFolder : '');
+    $('editForm').classList.add('open');
+    $('fTitle').focus();
+  }
+
+  function renderList() {
+    const q = ($('search').value || '').toLowerCase().trim();
+    const list = $('list');
+    list.textContent = '';
+
+    const filtered = bookmarks.filter((b) => {
+      const f = (b.folder || '').trim();
+      if (selectedFolder === '__BAR__' && f !== '') return false;
+      if (selectedFolder !== '__ALL__' && selectedFolder !== '__BAR__' && f !== selectedFolder) return false;
+      if (!q) return true;
+      return (b.title || '').toLowerCase().includes(q)
+        || (b.url || '').toLowerCase().includes(q)
+        || f.toLowerCase().includes(q);
+    });
+
+    if (!filtered.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = q ? 'No bookmarks match your search.' : 'No bookmarks in this folder yet. Click + Add or import from Settings.';
+      list.appendChild(e);
+      return;
+    }
+
+    for (const b of filtered) {
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const icon = tabler(P_BM);
+      icon.style.color = '#4FBBBC';
+
+      const info = document.createElement('div');
+      info.className = 'row-info';
+      const t = document.createElement('div');
+      t.className = 'row-title';
+      t.textContent = b.title || b.url;
+      const u = document.createElement('div');
+      u.className = 'row-url';
+      u.textContent = b.url;
+      info.append(t, u);
+      info.addEventListener('click', () => post({ cmd: 'openBookmark', url: b.url, newTab: false, ghost: false }));
+
+      row.append(icon, info);
+
+      if (b.folder) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = b.folder;
+        badge.title = b.folder;
+        row.appendChild(badge);
+      }
+
+      const mkBtn = (paths, title, cls, fn) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ico-btn' + (cls ? ' ' + cls : '');
+        btn.title = title;
+        btn.setAttribute('aria-label', title);
+        btn.appendChild(tabler(paths));
+        btn.addEventListener('click', fn);
+        return btn;
+      };
+
+      row.append(
+        mkBtn(P_EXT, 'Open in new tab', 'aqua', () => post({ cmd: 'openBookmark', url: b.url, newTab: true, ghost: false })),
+        mkBtn(P_GHOST, 'Open in Ghost tab', 'aqua', () => post({ cmd: 'openBookmark', url: b.url, newTab: true, ghost: true })),
+        mkBtn(P_UP, 'Move up', '', () => post({ cmd: 'moveBookmark', id: b.id, delta: -1 })),
+        mkBtn(P_DOWN, 'Move down', '', () => post({ cmd: 'moveBookmark', id: b.id, delta: 1 })),
+        mkBtn(P_EDIT, 'Edit bookmark', '', () => openForm(b)),
+        mkBtn(P_TRASH, 'Delete bookmark', 'del', () => post({ cmd: 'deleteBookmark', id: b.id })),
+      );
+      list.appendChild(row);
+    }
+  }
+
+  window.__applyBookmarks = function (data) {
+    if (data.activeThemeVars) {
+      for (const [k, v] of Object.entries(data.activeThemeVars)) {
+        document.documentElement.style.setProperty(k, v);
+      }
+    }
+    bookmarks = data.bookmarks || [];
+    if (data.selectFolder) selectedFolder = data.selectFolder;
+    if (data.msg != null) $('msg').textContent = data.msg;
+    renderFolders();
+    renderList();
+  };
+
+  $('addBtn').addEventListener('click', () => openForm(null));
+  $('cancelBmBtn').addEventListener('click', () => { $('editForm').classList.remove('open'); editingId = null; });
+  $('saveBmBtn').addEventListener('click', () => {
+    const title = $('fTitle').value.trim();
+    const url = $('fUrl').value.trim();
+    const folder = $('fFolder').value.trim();
+    if (!url) { $('msg').textContent = 'Please enter a URL.'; return; }
+    if (editingId != null) {
+      post({ cmd: 'updateBookmark', id: editingId, title, url, folder });
+    } else {
+      post({ cmd: 'addBookmark', title, url, folder });
+    }
+    $('editForm').classList.remove('open');
+    editingId = null;
+  });
+  $('renameFolderBtn').addEventListener('click', () => {
+    if (selectedFolder === '__ALL__' || selectedFolder === '__BAR__') return;
+    const next = prompt('Rename folder "' + selectedFolder + '" to:', selectedFolder);
+    if (next && next.trim() && next.trim() !== selectedFolder) {
+      post({ cmd: 'renameFolder', oldName: selectedFolder, newName: next.trim() });
+      selectedFolder = next.trim();
+    }
+  });
+  $('deleteFolderBtn').addEventListener('click', () => {
+    if (selectedFolder === '__ALL__' || selectedFolder === '__BAR__') return;
+    if (confirm('Move all bookmarks from "' + selectedFolder + '" to Bookmarks Bar?')) {
+      post({ cmd: 'deleteFolder', folder: selectedFolder });
+      selectedFolder = '__BAR__';
+    }
+  });
+  $('exportBtn').addEventListener('click', () => post({ cmd: 'exportBookmarks' }));
+  $('closeBtn').addEventListener('click', () => post({ cmd: 'closeBookmarks' }));
+  $('search').addEventListener('input', renderList);
+
+  post({ cmd: 'bookmarksReady' });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tab Preview</title>
+<style>
+  :root { --bg:#191f20; --line:#3b4645; --cream:#E2DAC2; --muted:#9aa39f; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --violet:#A78BFA; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--cream); font: 12px/1.35 "Segoe UI", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 9px; user-select: none; }
+  .card { padding: 10px 12px; display: grid; gap: 6px; height: 100%; align-content: start; }
+  .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .fav { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; object-fit: contain; display: block; }
+  .title { font-weight: 700; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .host { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.07); font-size: 11px; }
+  .badge { padding: 2px 7px; border-radius: 99px; font-weight: 700; font-size: 10px; letter-spacing: .4px; background: rgba(79,187,188,.16); color: var(--aqua); }
+  .badge.sleep { background: rgba(154,163,159,.18); color: #cbd5e1; }
+  .badge.shield { background: rgba(236,70,36,.2); color: var(--rust); }
+  .badge.ghost { background: rgba(167,139,250,.22); color: #DDD6FE; }
+  .badge.audio { background: rgba(243,145,32,.2); color: var(--heat); }
+  .ram { color: var(--cream); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ram span { color: var(--muted); font-weight: 400; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <img class="fav" id="fav" alt="" style="display:none">
+    <div class="title" id="title">Tab</div>
+  </div>
+  <div class="host" id="host"></div>
+  <div class="meta">
+    <span class="badge" id="badge">Active</span>
+    <span class="ram" id="ram"><span>RAM </span>—</span>
+  </div>
+</div>
+<script>
+window.__applyPreview = function (p) {
+  const fav = document.getElementById('fav');
+  if (p.host && !p.shielded && !p.ghost) {
+    fav.src = 'https://www.google.com/s2/favicons?sz=32&domain=' + encodeURIComponent(p.host);
+    fav.style.display = 'block';
+    fav.onerror = () => { fav.style.display = 'none'; };
+  } else {
+    fav.style.display = 'none';
+  }
+  document.getElementById('title').textContent = p.shielded ? 'Protected Tab' : (p.title || 'New Tab');
+  document.getElementById('host').textContent = p.shielded ? 'Hidden for stream safety' : (p.host || p.url || 'New Tab');
+  const b = document.getElementById('badge');
+  b.className = 'badge';
+  if (p.shielded) { b.textContent = 'Protected'; b.classList.add('shield'); }
+  else if (p.sleeping) { b.textContent = 'Sleeping'; b.classList.add('sleep'); }
+  else if (p.ghost) { b.textContent = 'Ghost'; b.classList.add('ghost'); }
+  else if (p.playing) { b.textContent = p.muted ? 'Muted' : 'Playing Audio'; b.classList.add('audio'); }
+  else if (p.active) { b.textContent = 'Active'; }
+  else { b.textContent = 'Idle'; b.classList.add('sleep'); }
+
+  const ramEl = document.getElementById('ram');
+  ramEl.textContent = '';
+  const lbl = document.createElement('span');
+  lbl.textContent = 'RAM ';
+  ramEl.append(lbl, document.createTextNode(p.sleeping ? '0 MB (hibernated)' : (p.ramMb > 0 ? p.ramMb + ' MB' : '—')));
+};
+</script>
+</body>
+</html>

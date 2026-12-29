@@ -98,9 +98,30 @@
   function clearAll() {
     for (const el of document.querySelectorAll('.imc-sb-r')) el.replaceWith(document.createTextNode(el.textContent));
     for (const el of document.querySelectorAll('.imc-sb-ib')) el.classList.remove('imc-sb-ib');
+    const oldBar = document.getElementById('imc-sb-blurbar');
+    if (oldBar) oldBar.remove();
     if (styleEl) { styleEl.remove(); styleEl = null; }
     if (blurEl) { blurEl.remove(); blurEl = null; }
     if (observer) { observer.disconnect(); observer = null; }
+  }
+
+  function showBlurBar() {
+    if (document.getElementById('imc-sb-blurbar') || !document.documentElement) return;
+    const bar = document.createElement('div');
+    bar.id = 'imc-sb-blurbar';
+    bar.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#1A2020;color:#E2DAC2;border:1.5px solid #EC4624;border-radius:8px;padding:7px 14px;display:flex;align-items:center;gap:10px;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.6);pointer-events:auto!important;filter:none!important';
+    const dot = document.createElement('span');
+    dot.style.cssText = 'width:8px;height:8px;border-radius:50%;background:#EC4624;display:inline-block';
+    const lbl = document.createElement('span');
+    lbl.textContent = 'Page blurred for stream safety';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '×';
+    x.title = 'Dismiss blur bar';
+    x.style.cssText = 'background:transparent;border:0;color:#9aa39f;font:700 15px/1 "Segoe UI",sans-serif;cursor:pointer;padding:0 2px';
+    x.addEventListener('click', () => bar.remove());
+    bar.append(dot, lbl, x);
+    document.documentElement.appendChild(bar);
   }
 
   window.__imcSafeApply = function (cfg) {
@@ -113,6 +134,7 @@
       blurEl = document.createElement('style');
       blurEl.textContent = 'body{filter:blur(22px)!important;pointer-events:none!important;user-select:none!important}';
       (document.head || document.documentElement).appendChild(blurEl);
+      showBlurBar();
     }
     scan();
     if (document.documentElement) {

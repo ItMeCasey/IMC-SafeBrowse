@@ -70,6 +70,33 @@ pub enum ShieldReason {
     Blocklist,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ExtensionEntry {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ToolbarConfig {
+    pub id: String,
+    pub name: String,
+    pub items: Vec<String>,
+}
+
+pub fn default_toolbars() -> Vec<ToolbarConfig> {
+    vec![ToolbarConfig {
+        id: "main".into(),
+        name: "Main Toolbar".into(),
+        items: [
+            "back", "forward", "reload", "url", "onair", "panic", "menu", "obs",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect(),
+    }]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SafeConfig {
@@ -77,6 +104,23 @@ pub struct SafeConfig {
     pub strict: bool,
     pub cloak_url: bool,
     pub adblock_enabled: bool,
+    pub adblock_auto_update: bool,
+    pub adblock_disabled_lists: Vec<String>,
+    pub adblock_custom_urls: Vec<String>,
+    pub adblock_allowlist: Vec<String>,
+    pub active_theme: String,
+    pub toolbars: Vec<ToolbarConfig>,
+    pub show_bookmarks_bar: bool,
+    pub search_engine: String,
+    pub mouse_gestures: bool,
+    pub cloak_tab_titles: bool,
+    pub tab_sleep_minutes: u64,
+    pub bridge_enabled: bool,
+    pub bridge_port: u16,
+    pub extensions: Vec<ExtensionEntry>,
+    pub startup_mode: String,
+    pub startup_url: String,
+    pub clear_history_on_exit: bool,
     pub redact_terms: Vec<String>,
     pub blocklist: Vec<String>,
     pub allowlist: Vec<String>,
@@ -95,6 +139,23 @@ impl Default for SafeConfig {
             strict: false,
             cloak_url: true,
             adblock_enabled: true,
+            adblock_auto_update: true,
+            adblock_disabled_lists: Vec::new(),
+            adblock_custom_urls: Vec::new(),
+            adblock_allowlist: Vec::new(),
+            active_theme: "imc-default".to_string(),
+            toolbars: default_toolbars(),
+            show_bookmarks_bar: true,
+            search_engine: "duckduckgo".to_string(),
+            mouse_gestures: true,
+            cloak_tab_titles: true,
+            tab_sleep_minutes: 30,
+            bridge_enabled: false,
+            bridge_port: 8829,
+            extensions: Vec::new(),
+            startup_mode: "restore".to_string(),
+            startup_url: String::new(),
+            clear_history_on_exit: false,
             redact_terms: Vec::new(),
             blocklist: DEFAULT_BLOCKLIST.iter().map(|s| s.to_string()).collect(),
             allowlist: DEFAULT_ALLOWLIST.iter().map(|s| s.to_string()).collect(),
@@ -105,6 +166,24 @@ impl Default for SafeConfig {
             obs_on_stream: true,
             obs_on_record: true,
         }
+    }
+}
+
+pub fn search_url(engine: &str, query: &str) -> String {
+    let q = query
+        .trim()
+        .replace('%', "%25")
+        .replace('&', "%26")
+        .replace('+', "%2B")
+        .replace('#', "%23")
+        .replace(' ', "+");
+    match engine.to_ascii_lowercase().as_str() {
+        "google" => format!("https://www.google.com/search?q={q}"),
+        "brave" => format!("https://search.brave.com/search?q={q}"),
+        "bing" => format!("https://www.bing.com/search?q={q}"),
+        "startpage" => format!("https://www.startpage.com/do/search?query={q}"),
+        "youtube" => format!("https://www.youtube.com/results?search_query={q}"),
+        _ => format!("https://duckduckgo.com/?q={q}"),
     }
 }
 
