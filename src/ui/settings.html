@@ -93,8 +93,9 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mini';
-      b.textContent = 'Import ' + name + ' Bookmarks';
-      b.addEventListener('click', () => post({ cmd: 'importBrowserBookmarks', browser: name }));
+      b.textContent = 'Import ' + name + ' (Zero CSV)';
+      b.title = 'Imports bookmarks, history, and autofill blur terms directly from ' + name;
+      b.addEventListener('click', () => post({ cmd: 'importBrowserAll', browser: name }));
       br.appendChild(b);
     }
 

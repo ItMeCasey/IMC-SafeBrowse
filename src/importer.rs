@@ -44,6 +44,187 @@ pub struct AutofillProfile {
     pub postal: String,
 }
 
+/// Copies a SQLite file to a temporary path (works even while the browser holds a lock), runs `f`, then deletes the temp copy.
+fn with_temp_db<T>(src: &std::path::Path, f: impl FnOnce(&rusqlite::Connection) -> Result<T, rusqlite::Error>) -> Result<T, String> {
+    let tmp = std::env::temp_dir().join(format!("imc-sb-import-{}-{}.sqlite", std::process::id(), rand_tag()));
+    fs::copy(src, &tmp).map_err(|e| format!("copy db: {e}"))?;
+    let res = rusqlite::Connection::open_with_flags(&tmp, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .and_then(|conn| f(&conn))
+        .map_err(|e| e.to_string());
+    let _ = fs::remove_file(&tmp);
+    res
+}
+
+fn rand_tag() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
+
+#[derive(Debug, Clone)]
+pub struct DetectedBrowser {
+    pub name: String,
+    pub bookmarks: Option<PathBuf>,
+    pub history: Option<PathBuf>,
+    pub web_data: Option<PathBuf>,
+    pub firefox_places: Option<PathBuf>,
+}
+
+/// Detects installed Chromium browsers (Chrome, Edge, Brave, Vivaldi) and Firefox default profile.
+pub fn detected_browsers() -> Vec<DetectedBrowser> {
+    let mut out = Vec::new();
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        for (name, rel) in [
+            ("Chrome", "Google/Chrome/User Data/Default"),
+            ("Edge", "Microsoft/Edge/User Data/Default"),
+            ("Brave", "BraveSoftware/Brave-Browser/User Data/Default"),
+            ("Vivaldi", "Vivaldi/User Data/Default"),
+        ] {
+            let dir = local.join(rel);
+            if !dir.is_dir() {
+                continue;
+            }
+            let bm = dir.join("Bookmarks");
+            let hi = dir.join("History");
+            let wd = dir.join("Web Data");
+            if bm.is_file() || hi.is_file() || wd.is_file() {
+                out.push(DetectedBrowser {
+                    name: name.to_string(),
+                    bookmarks: bm.is_file().then_some(bm),
+                    history: hi.is_file().then_some(hi),
+                    web_data: wd.is_file().then_some(wd),
+                    firefox_places: None,
+                });
+            }
+        }
+    }
+    if let Some(roaming) = std::env::var_os("APPDATA").map(PathBuf::from) {
+        let prof_dir = roaming.join("Mozilla/Firefox/Profiles");
+        if let Ok(entries) = fs::read_dir(prof_dir) {
+            for entry in entries.flatten() {
+                let places = entry.path().join("places.sqlite");
+                if places.is_file() {
+                    out.push(DetectedBrowser {
+                        name: "Firefox".to_string(),
+                        bookmarks: None,
+                        history: None,
+                        web_data: None,
+                        firefox_places: Some(places),
+                    });
+                    break;
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn import_chromium_history(path: &std::path::Path, limit: usize) -> Result<Vec<HistoryEntry>, String> {
+    with_temp_db(path, |conn| {
+        let mut stmt = conn.prepare("SELECT title, url, last_visit_time FROM urls WHERE url LIKE 'http%' ORDER BY last_visit_time DESC LIMIT ?1")?;
+        let rows = stmt.query_map([limit as i64], |r| {
+            Ok(HistoryEntry {
+                title: r.get::<_, String>(0).unwrap_or_default(),
+                url: r.get::<_, String>(1).unwrap_or_default(),
+                visited_at: r.get::<_, i64>(2).unwrap_or(0).max(0) as u64,
+            })
+        })?;
+        Ok(rows.filter_map(Result::ok).collect())
+    })
+}
+
+/// Pulls names, emails, phones, and street addresses directly from Chromium's unencrypted `Web Data` SQLite DB.
+pub fn import_chromium_autofill_terms(path: &std::path::Path) -> Result<Vec<String>, String> {
+    with_temp_db(path, |conn| {
+        let mut terms: Vec<String> = Vec::new();
+        let queries = [
+            // Newer Chromium (local_addresses_type_tokens: type 7=FULL_NAME, 9=EMAIL, 14=PHONE, 77=STREET_ADDRESS)
+            "SELECT value FROM local_addresses_type_tokens WHERE type IN (7,9,14,77) AND length(value) >= 2",
+            "SELECT value FROM contact_info_type_tokens WHERE type IN (7,9,14,77) AND length(value) >= 2",
+            // Older Chromium tables (fallback; ignored if table doesn't exist)
+            "SELECT full_name FROM autofill_profile_names WHERE length(full_name) >= 2",
+            "SELECT email FROM autofill_profile_emails WHERE length(email) >= 2",
+            "SELECT number FROM autofill_profile_phones WHERE length(number) >= 2",
+            "SELECT street_address FROM autofill_profiles WHERE length(street_address) >= 2",
+        ];
+        for q in queries {
+            if let Ok(mut stmt) = conn.prepare(q) {
+                if let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) {
+                    for val in rows.flatten() {
+                        let t = val.trim().to_string();
+                        if t.len() >= 2 && !terms.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+                            terms.push(t);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(terms)
+    })
+}
+
+pub fn import_firefox_places(path: &std::path::Path, history_limit: usize) -> Result<(Vec<Bookmark>, Vec<HistoryEntry>), String> {
+    with_temp_db(path, |conn| {
+        let mut bookmarks = Vec::new();
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT COALESCE(b.title, p.title, ''), p.url FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id WHERE b.type = 1 AND p.url LIKE 'http%'",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok(Bookmark {
+                    title: r.get::<_, String>(0).unwrap_or_default(),
+                    url: r.get::<_, String>(1).unwrap_or_default(),
+                    folder: "Firefox".into(),
+                })
+            }) {
+                bookmarks.extend(rows.filter_map(Result::ok));
+            }
+        }
+        let mut history = Vec::new();
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT COALESCE(title, ''), url, COALESCE(last_visit_date, 0) FROM moz_places WHERE url LIKE 'http%' ORDER BY last_visit_date DESC LIMIT ?1",
+        ) {
+            if let Ok(rows) = stmt.query_map([history_limit as i64], |r| {
+                Ok(HistoryEntry {
+                    title: r.get::<_, String>(0).unwrap_or_default(),
+                    url: r.get::<_, String>(1).unwrap_or_default(),
+                    visited_at: r.get::<_, i64>(2).unwrap_or(0).max(0) as u64,
+                })
+            }) {
+                history.extend(rows.filter_map(Result::ok));
+            }
+        }
+        Ok((bookmarks, history))
+    })
+}
+
+pub fn load_history() -> Vec<HistoryEntry> {
+    fs::read_to_string(app_dir().join("history.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_history(items: &[HistoryEntry]) {
+    let _ = fs::create_dir_all(app_dir());
+    if let Ok(s) = serde_json::to_string_pretty(items) {
+        let _ = fs::write(app_dir().join("history.json"), s);
+    }
+}
+
+pub fn merge_history(into: &mut Vec<HistoryEntry>, incoming: Vec<HistoryEntry>) -> usize {
+    let mut added = 0;
+    for h in incoming {
+        if (h.url.starts_with("http://") || h.url.starts_with("https://"))
+            && !into.iter().any(|x| x.url == h.url)
+        {
+            into.push(h);
+            added += 1;
+        }
+    }
+    added
+}
+
 /// Lists installed Chromium browsers whose default Bookmarks file exists.
 pub fn detected_bookmark_files() -> Vec<(String, PathBuf)> {
     let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {

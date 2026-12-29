@@ -6,7 +6,7 @@
 <style>
   :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#46504f; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { height: 84px; overflow: hidden; background: var(--iron-d); color: var(--cream); font: 12.5px/1.2 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  html, body { height: 112px; overflow: hidden; background: var(--iron-d); color: var(--cream); font: 12.5px/1.2 "Segoe UI", system-ui, sans-serif; user-select: none; }
   .tabs { height: 38px; display: flex; align-items: flex-end; gap: 4px; padding: 6px 8px 0; background: var(--iron-dd); border-bottom: 1px solid #2b3535; overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { height: 31px; min-width: 110px; max-width: 210px; flex: 1; display: flex; align-items: center; gap: 6px; padding: 0 7px 0 9px; background: var(--iron-d); border: 1px solid #2e3838; border-bottom: 0; border-radius: 7px 7px 0 0; cursor: pointer; color: var(--muted); }
@@ -39,6 +39,10 @@
   .obs-dot { width: 9px; height: 9px; border-radius: 50%; background: #46504f; flex-shrink: 0; }
   .obs-dot.ok { background: var(--aqua); }
   .obs-dot.live { background: var(--rust); box-shadow: 0 0 6px var(--rust); }
+  .bmbar { height: 28px; display: flex; align-items: center; gap: 4px; padding: 0 10px; background: var(--iron-d); border-bottom: 1px solid #2b3535; overflow-x: auto; scrollbar-width: none; }
+  .bmbar::-webkit-scrollbar { display: none; }
+  .bm { height: 22px; max-width: 160px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font: 11.5px "Segoe UI", system-ui, sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .bm:hover { background: rgba(255,255,255,.08); color: var(--cream); }
 </style>
 </head>
 <body>
@@ -58,6 +62,7 @@
     <button class="btn" id="settings" title="Settings &amp; Import" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></button>
     <span class="obs-dot" id="obsDot" title="OBS WebSocket: off"></span>
   </div>
+  <div class="bmbar" id="bmbar"></div>
 <script>
 (function () {
   const post = (msg) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(msg);
@@ -140,10 +145,33 @@
     dot.title = obs.connected ? ('OBS connected' + (obs.streaming ? ' • LIVE' : '') + (obs.recording ? ' • REC' : '')) : (obs.error || 'OBS off');
   }
 
+  function renderBookmarks() {
+    const bar = $('bmbar');
+    bar.textContent = '';
+    const list = state.bookmarks || [];
+    if (!list.length) {
+      const hint = document.createElement('span');
+      hint.style.cssText = 'color:#6f7a76;font-size:11px;padding:0 4px';
+      hint.textContent = 'No bookmarks yet — click ⋮ to import from Chrome, Edge, Brave, or Firefox';
+      bar.appendChild(hint);
+      return;
+    }
+    for (const b of list.slice(0, 40)) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'bm';
+      el.textContent = b.title || b.url;
+      el.title = b.url;
+      el.addEventListener('click', () => post({ cmd: 'navigate', url: b.url }));
+      bar.appendChild(el);
+    }
+  }
+
   window.__applyState = function (next) {
     state = next;
     renderTabs();
     renderBar();
+    renderBookmarks();
   };
 
   $('newTab').addEventListener('click', () => post({ cmd: 'newTab', url: 'https://twitch.tv' }));

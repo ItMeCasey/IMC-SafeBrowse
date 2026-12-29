@@ -51,7 +51,7 @@ const UI_ORIGIN: &str = "https://imc-ui.local";
 const CHROME_URL: &str = "https://imc-ui.local/chrome.html";
 const SHIELD_URL: &str = "https://imc-ui.local/shield.html";
 const SETTINGS_URL: &str = "https://imc-ui.local/settings.html";
-const CHROME_HEIGHT_LOGICAL: f64 = 84.0;
+const CHROME_HEIGHT_LOGICAL: f64 = 112.0;
 
 #[derive(Debug)]
 enum AppEvent {
@@ -176,9 +176,15 @@ impl AppState {
                 })
             })
             .collect();
+        let bookmarks_json: Vec<serde_json::Value> = importer::load_bookmarks()
+            .into_iter()
+            .take(40)
+            .map(|b| serde_json::json!({ "title": b.title, "url": b.url }))
+            .collect();
         let (connected, streaming, recording, ref error) = self.obs_status;
         let payload = serde_json::json!({
             "tabs": tabs_json,
+            "bookmarks": bookmarks_json,
             "activeId": self.active_id,
             "onAir": self.cfg.on_air,
             "cloakUrl": self.cfg.cloak_url,
@@ -196,9 +202,9 @@ impl AppState {
     fn push_settings_state(&self) {
         let Some(sc) = &self.settings_ctrl else { return };
         let Ok(wv) = (unsafe { sc.CoreWebView2() }) else { return };
-        let browsers: Vec<String> = importer::detected_bookmark_files()
+        let browsers: Vec<String> = importer::detected_browsers()
             .into_iter()
-            .map(|(name, _)| name)
+            .map(|b| b.name)
             .collect();
         let (connected, streaming, recording, ref error) = self.obs_status;
         let payload = serde_json::json!({
@@ -795,27 +801,61 @@ fn main() {
                             st.sync_all_redactions();
                             st.push_settings_state();
                         }
-                        "importBrowserBookmarks" => {
+                        "importBrowserAll" | "importBrowserBookmarks" => {
                             let want = v.get("browser").and_then(|x| x.as_str()).unwrap_or("");
-                            let found = importer::detected_bookmark_files()
-                                .into_iter()
-                                .find(|(name, _)| name == want);
-                            let msg = if let Some((_, path)) = found {
-                                match std::fs::read_to_string(&path) {
-                                    Ok(txt) => {
+                            let found = importer::detected_browsers().into_iter().find(|b| b.name == want);
+                            let mut st = state.borrow_mut();
+                            st.import_msg = if let Some(b) = found {
+                                let mut bm_added = 0usize;
+                                let mut hist_added = 0usize;
+                                let mut terms_added = 0usize;
+
+                                if let Some(bm_path) = b.bookmarks {
+                                    if let Ok(txt) = std::fs::read_to_string(&bm_path) {
                                         let parsed = importer::parse_bookmarks_auto(&txt);
                                         let mut cur = importer::load_bookmarks();
-                                        let n = importer::merge_bookmarks(&mut cur, parsed);
+                                        bm_added += importer::merge_bookmarks(&mut cur, parsed);
                                         importer::save_bookmarks(&cur);
-                                        format!("Imported {n} new bookmarks from {want} (total: {}).", cur.len())
                                     }
-                                    Err(e) => format!("Could not read {want} bookmarks: {e}"),
                                 }
+                                if let Some(hi_path) = b.history {
+                                    if let Ok(parsed) = importer::import_chromium_history(&hi_path, 500) {
+                                        let mut cur = importer::load_history();
+                                        hist_added += importer::merge_history(&mut cur, parsed);
+                                        importer::save_history(&cur);
+                                    }
+                                }
+                                if let Some(wd_path) = b.web_data {
+                                    if let Ok(terms) = importer::import_chromium_autofill_terms(&wd_path) {
+                                        for t in terms {
+                                            if !st.cfg.redact_terms.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+                                                st.cfg.redact_terms.push(t);
+                                                terms_added += 1;
+                                            }
+                                        }
+                                        if terms_added > 0 {
+                                            config_io::save(&st.cfg);
+                                            st.sync_all_redactions();
+                                        }
+                                    }
+                                }
+                                if let Some(places) = b.firefox_places {
+                                    if let Ok((bms, hist)) = importer::import_firefox_places(&places, 500) {
+                                        let mut cur_bm = importer::load_bookmarks();
+                                        bm_added += importer::merge_bookmarks(&mut cur_bm, bms);
+                                        importer::save_bookmarks(&cur_bm);
+                                        let mut cur_hi = importer::load_history();
+                                        hist_added += importer::merge_history(&mut cur_hi, hist);
+                                        importer::save_history(&cur_hi);
+                                    }
+                                }
+                                format!(
+                                    "Imported from {want}: +{bm_added} bookmarks, +{hist_added} history, +{terms_added} autofill blur terms."
+                                )
                             } else {
-                                format!("{want} bookmarks file not found.")
+                                format!("{want} profile not found.")
                             };
-                            let mut st = state.borrow_mut();
-                            st.import_msg = msg;
+                            st.push_ui_state();
                             st.push_settings_state();
                         }
                         "importFile" => {
@@ -855,6 +895,7 @@ fn main() {
                                 }
                                 _ => "Unknown import type.".into(),
                             };
+                            st.push_ui_state();
                             st.push_settings_state();
                         }
                         _ => {}
@@ -1085,6 +1126,7 @@ fn main() {
                             let mut st = state.borrow_mut();
                             st.settings_open = !st.settings_open;
                             st.layout();
+                            st.push_ui_state();
                             st.push_settings_state();
                         }
                         _ => {}
