@@ -23,11 +23,13 @@
   .newtab:hover { background: rgba(255,255,255,.08); }
   .nav { height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--iron); border-bottom: 2px solid var(--aqua); }
   body.on-air .nav { border-bottom-color: var(--rust); }
-  .btn { height: 30px; min-width: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--iron-d); color: var(--cream); font: 600 12px "Segoe UI", system-ui, sans-serif; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
-  .btn:hover { filter: brightness(1.15); }
-  .btn.onair { border-color: var(--aqua); color: var(--aqua); }
-  .btn.onair.live { background: var(--rust); border-color: var(--rust); color: var(--iron-dd); font-weight: 800; }
-  .btn.panic { border-color: var(--heat); color: var(--heat); }
+  .btn { height: 30px; min-width: 30px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--cream); font: 600 12px "Segoe UI", system-ui, sans-serif; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: background .12s, color .12s; }
+  .btn:hover { background: rgba(255,255,255,.08); }
+  .btn.onair { color: var(--aqua); }
+  .btn.onair.live { color: var(--rust); background: rgba(236,70,36,.16); }
+  .btn.panic { color: var(--heat); }
+  .btn.panic:hover { background: rgba(243,145,32,.14); }
+  .btn.panic.live { color: var(--rust); background: rgba(236,70,36,.18); }
   .url-wrap { flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 10px; background: var(--iron-dd); border: 1.5px solid var(--line); border-radius: 7px; }
   .url-wrap:focus-within { border-color: var(--aqua); }
   .url-wrap input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--cream); font: 13px "Segoe UI", system-ui, sans-serif; }
@@ -51,9 +53,9 @@
       <input id="url" type="text" placeholder="Enter URL or search..." autocomplete="off" spellcheck="false">
       <button class="icon-btn" id="revealUrl" title="Reveal URL (5s)" aria-label="Reveal URL"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg></button>
     </div>
-    <button class="btn onair" id="onAir" title="Toggle On Air (Alt+Shift+S)">OFF AIR</button>
-    <button class="btn panic" id="panic" title="Panic Shield Tab (Alt+Shift+X)">PANIC</button>
-    <button class="btn" id="settings" title="Settings &amp; Import" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg></button>
+    <button class="btn onair" id="onAir" title="Toggle On Air (Alt+Shift+S)" aria-label="Toggle On Air"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.364 19.364a9 9 0 1 0 -12.728 0"/><path d="M15.536 16.536a5 5 0 1 0 -7.072 0"/><path d="M12 13m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></button>
+    <button class="btn panic" id="panic" title="Panic Shield Tab (Alt+Shift+X)" aria-label="Panic Shield"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.04 19.745c-.942 .551 -1.964 .976 -3.04 1.255a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 .195 6.015"/><path d="M19 16v3"/><path d="M19 22v.01"/></svg></button>
+    <button class="btn" id="settings" title="Settings &amp; Import" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg></button>
     <span class="obs-dot" id="obsDot" title="OBS WebSocket: off"></span>
   </div>
 <script>
@@ -122,10 +124,10 @@
   function renderBar() {
     document.body.classList.toggle('on-air', !!state.onAir);
     const onBtn = $('onAir');
-    onBtn.textContent = state.onAir ? 'ON AIR' : 'OFF AIR';
     onBtn.classList.toggle('live', !!state.onAir);
-
+    onBtn.title = state.onAir ? 'On Air — click to turn off (Alt+Shift+S)' : 'Off Air — click to go On Air (Alt+Shift+S)';
     const active = state.tabs.find((t) => t.id === state.activeId);
+    $('panic').classList.toggle('live', !!(active && active.shielded));
     const shouldCloak = !!(state.onAir && state.cloakUrl && !urlRevealed && active && active.url && /^https?:/.test(active.url));
     $('urlWrap').classList.toggle('blurred', shouldCloak);
     if (document.activeElement !== $('url')) {
