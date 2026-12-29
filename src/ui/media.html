@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IMC SafeBrowse — Media Diagnostics</title>
+<style>
+  :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#46504f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--iron); color: var(--cream); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; padding: 28px; max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 20px; letter-spacing: 2px; color: var(--cream); margin-bottom: 6px; }
+  p.sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .grid { display: grid; gap: 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; background: var(--iron-d); border-left: 4px solid var(--line); }
+  .row.ok { border-left-color: var(--aqua); }
+  .row.warn { border-left-color: var(--heat); }
+  .row.no { border-left-color: var(--rust); }
+  .badge { font-size: 11px; font-weight: 800; letter-spacing: 1px; padding: 3px 9px; border-radius: 99px; background: #2d3838; color: var(--muted); }
+  .badge.ok { background: var(--aqua); color: var(--iron-dd); }
+  .badge.warn { background: var(--heat); color: var(--iron-dd); }
+  .badge.no { background: var(--rust); color: var(--iron-dd); }
+  .note { margin-top: 18px; padding: 12px 14px; background: var(--iron-d); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <h1>MEDIA &amp; CODEC DIAGNOSTICS</h1>
+  <p class="sub">Probes what this Windows WebView2 runtime can decode for Twitch, YouTube, Discord video, and DRM streams.</p>
+  <div class="grid" id="grid"></div>
+  <div class="note" id="note">Checking codecs and DRM...</div>
+<script>
+(async function () {
+  const grid = document.getElementById('grid');
+  function addRow(name, detail, status, label) {
+    const r = document.createElement('div');
+    r.className = 'row ' + status;
+    const left = document.createElement('div');
+    const b = document.createElement('strong');
+    b.textContent = name;
+    const d = document.createElement('div');
+    d.style.cssText = 'font-size:12px;color:#9aa39f';
+    d.textContent = detail;
+    left.append(b, d);
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + status;
+    badge.textContent = label;
+    r.append(left, badge);
+    grid.appendChild(r);
+  }
+
+  const codecs = [
+    ['H.264 (AVC)', 'video/mp4; codecs="avc1.42E01E"', 'Required for Twitch, X, and most live streams'],
+    ['AAC Audio', 'audio/mp4; codecs="mp4a.40.2"', 'Required for Twitch and MP4 audio'],
+    ['VP9', 'video/webm; codecs="vp9"', 'Used by YouTube 1080p/4K'],
+    ['AV1', 'video/mp4; codecs="av01.0.05M.08"', 'Modern high-efficiency video (hardware depends on GPU)'],
+    ['HEVC (H.265)', 'video/mp4; codecs="hvc1.1.6.L93.B0"', 'Optional: needs Microsoft HEVC Video Extensions'],
+    ['Opus Audio', 'audio/webm; codecs="opus"', 'Used by YouTube and Discord'],
+  ];
+
+  let missingH264 = false;
+  for (const [name, mime, detail] of codecs) {
+    const mse = !!(window.MediaSource && MediaSource.isTypeSupported(mime));
+    if (name.startsWith('H.264') && !mse) missingH264 = true;
+    addRow(name, detail, mse ? 'ok' : (name.startsWith('HEVC') ? 'warn' : 'no'), mse ? 'SUPPORTED' : (name.startsWith('HEVC') ? 'OPTIONAL' : 'MISSING'));
+  }
+
+  let wvStatus = 'warn', wvLabel = 'UNAVAILABLE', wvDetail = 'Widevine CDM may still be downloading or blocked by policy.';
+  try {
+    if (navigator.requestMediaKeySystemAccess) {
+      await navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
+        initDataTypes: ['cenc'],
+        videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }]
+      }]);
+      wvStatus = 'ok'; wvLabel = 'AVAILABLE'; wvDetail = 'Widevine L3 CDM is ready for DRM video.';
+    }
+  } catch (e) { /* unavailable */ }
+  addRow('Widevine DRM', wvDetail, wvStatus, wvLabel);
+
+  const note = document.getElementById('note');
+  note.textContent = missingH264
+    ? 'H.264 is missing — if you are on Windows N/KN, install Microsoft\'s Media Feature Pack from Windows Optional Features.'
+    : 'All core streaming codecs (H.264, AAC, VP9) are ready. Chromium & codec security updates come automatically from Microsoft Edge WebView2 Evergreen Runtime.';
+})();
+</script>
+</body>
+</html>

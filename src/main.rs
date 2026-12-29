@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod adblock;
 mod config_io;
 mod dpapi;
 mod importer;
@@ -17,15 +18,17 @@ use tao::platform::windows::WindowExtWindows;
 use tao::window::WindowBuilder;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     CreateCoreWebView2EnvironmentWithOptions, GetAvailableCoreWebView2BrowserVersionString,
-    ICoreWebView2, ICoreWebView2Controller, ICoreWebView2Environment,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, ICoreWebView2_8,
+    ICoreWebView2, ICoreWebView2Controller, ICoreWebView2Environment, ICoreWebView2_13,
+    ICoreWebView2_8, ICoreWebView2Profile7, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST,
 };
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, DocumentTitleChangedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
-    NavigationStartingEventHandler, SourceChangedEventHandler, WebMessageReceivedEventHandler,
-    WebResourceRequestedEventHandler,
+    NavigationStartingEventHandler, ProfileAddBrowserExtensionCompletedHandler,
+    SourceChangedEventHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler,
 };
 use windows::core::{w, Interface, HSTRING, PWSTR};
 use windows::Win32::Foundation::{HWND, RECT};
@@ -44,24 +47,30 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const CHROME_HTML: &str = include_str!("ui/chrome.html");
 const SHIELD_HTML: &str = include_str!("ui/shield.html");
 const SETTINGS_HTML: &str = include_str!("ui/settings.html");
+const MEDIA_HTML: &str = include_str!("ui/media.html");
 const REDACT_JS: &str = include_str!("redact.js");
+const AUDIO_ROUTE_JS: &str = include_str!("audio_route.js");
 const HK_ON_AIR: i32 = 1;
 const HK_PANIC: i32 = 2;
 const UI_ORIGIN: &str = "https://imc-ui.local";
 const CHROME_URL: &str = "https://imc-ui.local/chrome.html";
 const SHIELD_URL: &str = "https://imc-ui.local/shield.html";
 const SETTINGS_URL: &str = "https://imc-ui.local/settings.html";
+const MEDIA_URL: &str = "https://imc-ui.local/media.html";
 const CHROME_HEIGHT_LOGICAL: f64 = 112.0;
 
 #[derive(Debug)]
 enum AppEvent {
     EnvReady(ICoreWebView2Environment),
+    GhostEnvReady(ICoreWebView2Environment),
     UiReady(ICoreWebView2Controller),
     ShieldReady(ICoreWebView2Controller),
     SettingsReady(ICoreWebView2Controller),
     TabReady { id: u64, controller: ICoreWebView2Controller },
     UiIpc(String),
+    ShieldIpc(String),
     SettingsIpc(String),
+    ExtLoaded(String),
     TabTitle { id: u64, title: String },
     TabUrl { id: u64, url: String },
     TabAudio { id: u64, playing: bool },
@@ -75,6 +84,8 @@ struct Tab {
     muted: bool,
     playing: bool,
     panic: bool,
+    ghost: bool,
+    peeking: bool,
     controller: Option<ICoreWebView2Controller>,
 }
 
@@ -84,11 +95,14 @@ struct AppState {
     on_air_by_obs: bool,
     obs_status: (bool, bool, bool, String),
     env: Option<ICoreWebView2Environment>,
+    ghost_env: Option<ICoreWebView2Environment>,
+    adblock: std::sync::Arc<adblock::AdblockEngine>,
     ui: Option<ICoreWebView2Controller>,
     shield: Option<ICoreWebView2Controller>,
     settings_ctrl: Option<ICoreWebView2Controller>,
     settings_open: bool,
     import_msg: String,
+    ext_msg: String,
     tabs: Vec<Tab>,
     active_id: Option<u64>,
     next_id: u64,
@@ -118,33 +132,38 @@ impl AppState {
         let mut active_covered = false;
         for t in &self.tabs {
             let is_active = Some(t.id) == self.active_id;
-            let shielded = should_shield(&self.cfg, &t.url, t.panic).is_some();
+            let shielded = should_shield(&self.cfg, &t.url, t.panic).is_some() && !t.peeking;
             let covered = shielded && site_level(&self.cfg, &t.url, t.panic) == ShieldLevel::Cover;
             if is_active && covered {
                 active_covered = true;
             }
             if let Some(c) = &t.controller {
                 let _ = unsafe { c.SetBounds(content_rect) };
-                let _ = unsafe { c.SetIsVisible(is_active && !covered) };
+                let _ = unsafe { c.SetIsVisible(is_active && !covered && !self.settings_open) };
             }
         }
         if let Some(sh) = &self.shield {
             let _ = unsafe { sh.SetBounds(content_rect) };
             let _ = unsafe { sh.SetIsVisible(active_covered && !self.settings_open) };
+            if active_covered {
+                if let Ok(wv) = unsafe { sh.CoreWebView2() } {
+                    let host = self
+                        .tabs
+                        .iter()
+                        .find(|t| Some(t.id) == self.active_id)
+                        .map(|t| rules::normalize_host(&t.url))
+                        .unwrap_or_default();
+                    let js = format!("window.__applyShield && window.__applyShield({});", serde_json::json!({ "host": host }));
+                    let _ = unsafe { wv.ExecuteScript(&HSTRING::from(js), None) };
+                }
+            }
         }
         if let Some(sc) = &self.settings_ctrl {
             let _ = unsafe { sc.SetBounds(content_rect) };
             let _ = unsafe { sc.SetIsVisible(self.settings_open) };
         }
-        if self.settings_open {
-            for t in &self.tabs {
-                if let Some(c) = &t.controller {
-                    let _ = unsafe { c.SetIsVisible(false) };
-                }
-            }
-        }
         let active_protected = self.tabs.iter().any(|t| {
-            Some(t.id) == self.active_id && should_shield(&self.cfg, &t.url, t.panic).is_some()
+            Some(t.id) == self.active_id && (t.ghost || should_shield(&self.cfg, &t.url, t.panic).is_some())
         });
         let win_title = if self.cfg.on_air || active_protected {
             "IMC SafeBrowse — Protected"
@@ -172,6 +191,7 @@ impl AppState {
                     "title": t.title,
                     "muted": t.muted,
                     "playing": t.playing,
+                    "ghost": t.ghost,
                     "shielded": shielded,
                 })
             })
@@ -207,11 +227,26 @@ impl AppState {
             .map(|b| b.name)
             .collect();
         let (connected, streaming, recording, ref error) = self.obs_status;
+        let history_json: Vec<serde_json::Value> = importer::load_history()
+            .into_iter()
+            .take(80)
+            .map(|h| serde_json::json!({ "title": h.title, "url": h.url }))
+            .collect();
+        let vault_json: Vec<serde_json::Value> = load_vault()
+            .into_iter()
+            .map(|l| serde_json::json!({ "name": l.name, "username": l.username }))
+            .collect();
         let payload = serde_json::json!({
             "obsEnabled": self.cfg.obs_enabled,
             "obsOnStream": self.cfg.obs_on_stream,
             "obsOnRecord": self.cfg.obs_on_record,
             "obsPort": self.cfg.obs_port,
+            "strict": self.cfg.strict,
+            "cloakUrl": self.cfg.cloak_url,
+            "adblockEnabled": self.cfg.adblock_enabled,
+            "adblockCount": self.adblock.rule_count(),
+            "blocklist": self.cfg.blocklist,
+            "siteLevels": self.cfg.site_levels,
             "obs": {
                 "connected": connected,
                 "streaming": streaming,
@@ -221,22 +256,27 @@ impl AppState {
             "browsers": browsers,
             "redactTerms": self.cfg.redact_terms,
             "importMsg": self.import_msg,
+            "extMsg": self.ext_msg,
+            "history": history_json,
+            "vault": vault_json,
         });
         let js = format!("window.__applySettings && window.__applySettings({});", payload);
         let _ = unsafe { wv.ExecuteScript(&HSTRING::from(js), None) };
     }
 
-    fn create_tab(&mut self, url: String) {
-        let Some(env) = self.env.clone() else { return };
+    fn create_tab(&mut self, url: String, ghost: bool) {
+        let Some(env) = (if ghost { self.ghost_env.clone().or_else(|| self.env.clone()) } else { self.env.clone() }) else { return };
         let id = self.next_id;
         self.next_id += 1;
         self.tabs.push(Tab {
             id,
             url,
-            title: "Loading...".into(),
+            title: if ghost { "Ghost Tab".into() } else { "Loading...".into() },
             muted: false,
             playing: false,
             panic: false,
+            ghost,
+            peeking: false,
             controller: None,
         });
         self.active_id = Some(id);
@@ -301,14 +341,63 @@ impl AppState {
     }
 }
 
+fn memory_response_bytes(
+    env: &ICoreWebView2Environment,
+    status: i32,
+    bytes: &'static [u8],
+    headers: &str,
+) -> Option<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2WebResourceResponse> {
+    let stream = unsafe { SHCreateMemStream(Some(bytes)) }?;
+    let reason = if status == 204 { w!("No Content") } else { w!("OK") };
+    unsafe {
+        env.CreateWebResourceResponse(&stream, status, reason, &HSTRING::from(headers)).ok()
+    }
+}
+
 fn memory_response(
     env: &ICoreWebView2Environment,
     html: &'static str,
     headers: &str,
 ) -> Option<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2WebResourceResponse> {
-    let stream = unsafe { SHCreateMemStream(Some(html.as_bytes())) }?;
+    memory_response_bytes(env, 200, html.as_bytes(), headers)
+}
+
+fn load_vault() -> Vec<importer::SavedLogin> {
+    std::fs::read_to_string(config_io::app_dir().join("passwords.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn sweep_stale_ghost_dirs() {
+    let dir = config_io::app_dir();
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with("ghost-") {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
+}
+
+fn copy_to_clipboard(text: &str) {
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
     unsafe {
-        env.CreateWebResourceResponse(&stream, 200, w!("OK"), &HSTRING::from(headers)).ok()
+        use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+        use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+        if OpenClipboard(None).is_ok() {
+            let _ = EmptyClipboard();
+            if let Ok(hmem) = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2) {
+                let ptr = GlobalLock(hmem) as *mut u16;
+                if !ptr.is_null() {
+                    std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
+                    let _ = GlobalUnlock(hmem);
+                    let _ = SetClipboardData(13u32 /* CF_UNICODETEXT */, Some(windows::Win32::Foundation::HANDLE(hmem.0)));
+                }
+            }
+            let _ = CloseClipboard();
+        }
     }
 }
 
@@ -384,18 +473,23 @@ fn main() {
         .expect("window");
     let hwnd = HWND(window.hwnd() as *mut _);
 
+    sweep_stale_ghost_dirs();
     let loaded_cfg = config_io::load();
+    let adblock_eng = adblock::AdblockEngine::baseline(&[]);
     let state = Rc::new(RefCell::new(AppState {
         hwnd,
         cfg: loaded_cfg.clone(),
         on_air_by_obs: false,
         obs_status: (false, false, false, if loaded_cfg.obs_enabled { "Waiting for OBS...".into() } else { "OBS off".into() }),
         env: None,
+        ghost_env: None,
+        adblock: adblock_eng,
         ui: None,
         shield: None,
         settings_ctrl: None,
         settings_open: false,
         import_msg: String::new(),
+        ext_msg: String::new(),
         tabs: Vec::new(),
         active_id: None,
         next_id: 1,
@@ -419,7 +513,7 @@ fn main() {
         }));
     }
 
-    // Create WebView2 environment asynchronously (no blocking message pump inside tao!)
+    // Create WebView2 environments asynchronously: normal profile + isolated ephemeral Ghost profile
     let data_dir = profile_dir();
     let _ = std::fs::create_dir_all(&data_dir);
     let env_proxy = proxy.clone();
@@ -437,6 +531,26 @@ fn main() {
             &HSTRING::from(data_dir.to_string_lossy().as_ref()),
             None,
             &env_handler,
+        )
+    };
+
+    let ghost_dir = config_io::app_dir().join(format!("ghost-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&ghost_dir);
+    let g_proxy = proxy.clone();
+    let g_handler = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |hr, env| {
+        if hr.is_ok() {
+            if let Some(e) = env {
+                let _ = g_proxy.send_event(AppEvent::GhostEnvReady(e));
+            }
+        }
+        Ok(())
+    }));
+    let _ = unsafe {
+        CreateCoreWebView2EnvironmentWithOptions(
+            PWSTR::null(),
+            &HSTRING::from(ghost_dir.to_string_lossy().as_ref()),
+            None,
+            &g_handler,
         )
     };
 
@@ -485,6 +599,9 @@ fn main() {
                 state.borrow().layout();
             }
             Event::UserEvent(ev) => match ev {
+                AppEvent::GhostEnvReady(env) => {
+                    state.borrow_mut().ghost_env = Some(env);
+                }
                 AppEvent::EnvReady(env) => {
                     state.borrow_mut().env = Some(env.clone());
                     let p1 = proxy.clone();
@@ -619,7 +736,7 @@ fn main() {
                     }
                     let mut st = state.borrow_mut();
                     st.ui = Some(ctrl);
-                    st.create_tab("https://twitch.tv".into());
+                    st.create_tab("https://twitch.tv".into(), false);
                     st.layout();
                 }
                 AppEvent::ShieldReady(ctrl) => {
@@ -629,7 +746,7 @@ fn main() {
                             let _ = unsafe { settings.SetAreDevToolsEnabled(false) };
                             let _ = unsafe { settings.SetIsStatusBarEnabled(false) };
                             let _ = unsafe { settings.SetAreHostObjectsAllowed(false) };
-                            let _ = unsafe { settings.SetIsWebMessageEnabled(false) };
+                            let _ = unsafe { settings.SetIsWebMessageEnabled(true) };
                         }
                         let filter = HSTRING::from(format!("{UI_ORIGIN}/*"));
                         let _ = unsafe {
@@ -649,12 +766,101 @@ fn main() {
                                 &mut tok,
                             )
                         };
+                        let p = proxy.clone();
+                        let mut msg_tok = 0i64;
+                        let _ = unsafe {
+                            wv.add_WebMessageReceived(
+                                &WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+                                    if let Some(args) = args {
+                                        let mut src = PWSTR::null();
+                                        let _ = args.Source(&mut src);
+                                        let s = pwstr_to_string(src);
+                                        if !src.is_null() { CoTaskMemFree(Some(src.0 as *const _)); }
+                                        if s != SHIELD_URL { return Ok(()); }
+                                        let mut json = PWSTR::null();
+                                        if args.WebMessageAsJson(&mut json).is_ok() {
+                                            let txt = pwstr_to_string(json);
+                                            if !json.is_null() { CoTaskMemFree(Some(json.0 as *const _)); }
+                                            let _ = p.send_event(AppEvent::ShieldIpc(txt));
+                                        }
+                                    }
+                                    Ok(())
+                                })),
+                                &mut msg_tok,
+                            )
+                        };
                         let _ = unsafe { wv.Navigate(&HSTRING::from(SHIELD_URL)) };
                     }
                     let _ = unsafe { ctrl.SetIsVisible(false) };
                     let mut st = state.borrow_mut();
                     st.shield = Some(ctrl);
                     st.layout();
+                }
+                AppEvent::ShieldIpc(json) => {
+                    let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else { return };
+                    let cmd = v.get("cmd").and_then(|x| x.as_str()).unwrap_or("");
+                    let mut st = state.borrow_mut();
+                    let aid = st.active_id;
+                    match cmd {
+                        "peek" => {
+                            if let Some(t) = st.tabs.iter_mut().find(|t| Some(t.id) == aid) {
+                                t.peeking = true;
+                            }
+                            st.layout();
+                            st.push_ui_state();
+                        }
+                        "setLevel" => {
+                            let lvl = match v.get("level").and_then(|x| x.as_str()).unwrap_or("cover") {
+                                "blur" => ShieldLevel::Blur,
+                                "redact" => ShieldLevel::Redact,
+                                _ => ShieldLevel::Cover,
+                            };
+                            if let Some(host) = st.tabs.iter().find(|t| Some(t.id) == aid).map(|t| rules::normalize_host(&t.url)) {
+                                if !host.is_empty() {
+                                    if lvl == ShieldLevel::Cover { st.cfg.site_levels.remove(&host); }
+                                    else { st.cfg.site_levels.insert(host, lvl); }
+                                    config_io::save(&st.cfg);
+                                }
+                            }
+                            st.sync_all_redactions();
+                            st.layout();
+                            st.push_ui_state();
+                            st.push_settings_state();
+                        }
+                        "markSafe" => {
+                            if let Some(host) = st.tabs.iter().find(|t| Some(t.id) == aid).map(|t| rules::normalize_host(&t.url)) {
+                                if !host.is_empty() {
+                                    if st.cfg.strict {
+                                        if !st.cfg.allowlist.contains(&host) { st.cfg.allowlist.push(host.clone()); }
+                                    } else {
+                                        st.cfg.blocklist.retain(|x| x != &host);
+                                    }
+                                    config_io::save(&st.cfg);
+                                }
+                            }
+                            if let Some(t) = st.tabs.iter_mut().find(|t| Some(t.id) == aid) {
+                                t.panic = false;
+                            }
+                            st.sync_all_redactions();
+                            st.layout();
+                            st.push_ui_state();
+                            st.push_settings_state();
+                        }
+                        "turnOffOnAir" => {
+                            st.cfg.on_air = false;
+                            st.on_air_by_obs = false;
+                            config_io::save(&st.cfg);
+                            st.sync_all_redactions();
+                            st.layout();
+                            st.push_ui_state();
+                        }
+                        _ => {}
+                    }
+                }
+                AppEvent::ExtLoaded(msg) => {
+                    let mut st = state.borrow_mut();
+                    st.ext_msg = msg;
+                    st.push_settings_state();
                 }
                 AppEvent::SettingsReady(ctrl) => {
                     let env = state.borrow().env.clone().unwrap();
@@ -780,6 +986,123 @@ fn main() {
                             }
                             st.push_ui_state();
                             st.push_settings_state();
+                        }
+                        "openMedia" => {
+                            let mut st = state.borrow_mut();
+                            st.settings_open = false;
+                            st.create_tab(MEDIA_URL.into(), false);
+                        }
+                        "openUrl" => {
+                            let url = v.get("url").and_then(|x| x.as_str()).unwrap_or("");
+                            if !url.is_empty() {
+                                let mut st = state.borrow_mut();
+                                st.settings_open = false;
+                                st.create_tab(normalize_input_url(url), false);
+                            }
+                        }
+                        "setFlag" => {
+                            let key = v.get("key").and_then(|x| x.as_str()).unwrap_or("");
+                            let val = v.get("value").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let mut st = state.borrow_mut();
+                            match key {
+                                "strict" => st.cfg.strict = val,
+                                "cloak_url" => st.cfg.cloak_url = val,
+                                "adblock_enabled" => st.cfg.adblock_enabled = val,
+                                _ => {}
+                            }
+                            config_io::save(&st.cfg);
+                            st.sync_all_redactions();
+                            st.layout();
+                            st.push_ui_state();
+                            st.push_settings_state();
+                        }
+                        "addHost" => {
+                            let h = rules::normalize_host(v.get("host").and_then(|x| x.as_str()).unwrap_or(""));
+                            if !h.is_empty() {
+                                let mut st = state.borrow_mut();
+                                if !st.cfg.blocklist.contains(&h) {
+                                    st.cfg.blocklist.push(h);
+                                    config_io::save(&st.cfg);
+                                }
+                                st.sync_all_redactions();
+                                st.layout();
+                                st.push_ui_state();
+                                st.push_settings_state();
+                            }
+                        }
+                        "removeHost" => {
+                            let h = rules::normalize_host(v.get("host").and_then(|x| x.as_str()).unwrap_or(""));
+                            let mut st = state.borrow_mut();
+                            st.cfg.blocklist.retain(|x| x != &h);
+                            st.cfg.site_levels.remove(&h);
+                            config_io::save(&st.cfg);
+                            st.sync_all_redactions();
+                            st.layout();
+                            st.push_ui_state();
+                            st.push_settings_state();
+                        }
+                        "setSiteLevel" => {
+                            let h = rules::normalize_host(v.get("host").and_then(|x| x.as_str()).unwrap_or(""));
+                            let lvl = match v.get("level").and_then(|x| x.as_str()).unwrap_or("cover") {
+                                "blur" => ShieldLevel::Blur,
+                                "redact" => ShieldLevel::Redact,
+                                _ => ShieldLevel::Cover,
+                            };
+                            if !h.is_empty() {
+                                let mut st = state.borrow_mut();
+                                if lvl == ShieldLevel::Cover { st.cfg.site_levels.remove(&h); }
+                                else { st.cfg.site_levels.insert(h, lvl); }
+                                config_io::save(&st.cfg);
+                                st.sync_all_redactions();
+                                st.layout();
+                                st.push_ui_state();
+                                st.push_settings_state();
+                            }
+                        }
+                        "clearHistory" => {
+                            importer::save_history(&[]);
+                            let mut st = state.borrow_mut();
+                            st.import_msg = "History cleared.".into();
+                            st.push_settings_state();
+                        }
+                        "copyVaultPw" => {
+                            if let Some(idx) = v.get("index").and_then(|x| x.as_u64()) {
+                                let vault = load_vault();
+                                if let Some(item) = vault.get(idx as usize) {
+                                    let pw = dpapi::unprotect_secret(&item.password_enc);
+                                    if !pw.is_empty() {
+                                        copy_to_clipboard(&pw);
+                                        let mut st = state.borrow_mut();
+                                        st.import_msg = format!("Copied password for {} to clipboard.", item.name);
+                                        st.push_settings_state();
+                                    }
+                                }
+                            }
+                        }
+                        "loadExtension" => {
+                            let path = v.get("path").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+                            let ui_opt = state.borrow().ui.clone();
+                            let p = proxy.clone();
+                            if let Some(ui) = ui_opt {
+                                if let Ok(wv) = unsafe { ui.CoreWebView2() } {
+                                    if let Ok(wv13) = wv.cast::<ICoreWebView2_13>() {
+                                        if let Ok(prof) = unsafe { wv13.Profile() } {
+                                            if let Ok(prof7) = prof.cast::<ICoreWebView2Profile7>() {
+                                                let handler = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |hr, _ext| {
+                                                    let msg = if hr.is_ok() {
+                                                        "MV3 extension loaded into WebView2 profile.".to_string()
+                                                    } else {
+                                                        format!("Failed to load extension (ensure WebView2 browser extensions are enabled): {hr:?}")
+                                                    };
+                                                    let _ = p.send_event(AppEvent::ExtLoaded(msg));
+                                                    Ok(())
+                                                }));
+                                                let _ = unsafe { prof7.AddBrowserExtension(&HSTRING::from(path), &handler) };
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         "addTerm" => {
                             let t = v.get("term").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
@@ -985,9 +1308,57 @@ fn main() {
                                 )
                             };
                         }
-                        // Inject all-frame pure-DOM redaction script before first paint
+                        // Inject all-frame pure-DOM redaction & best-effort setSinkId() audio shim before first paint
                         let _ = unsafe {
                             wv.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(REDACT_JS), None)
+                        };
+                        let _ = unsafe {
+                            wv.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(AUDIO_ROUTE_JS), None)
+                        };
+                        // Targeted adblock filter (excludes MEDIA/FONT so video streams bypass COM marshaling)
+                        for ctx in [
+                            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
+                            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET,
+                            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
+                            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST,
+                        ] {
+                            let _ = unsafe { wv.AddWebResourceRequestedFilter(w!("*"), ctx) };
+                        }
+                        let _ = unsafe {
+                            wv.AddWebResourceRequestedFilter(&HSTRING::from(format!("{UI_ORIGIN}/*")), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
+                        };
+                        let env_ab = state.borrow().env.clone();
+                        let adblock_ref = state.borrow().adblock.clone();
+                        let state_ab = state.clone();
+                        let mut ab_tok = 0i64;
+                        let _ = unsafe {
+                            wv.add_WebResourceRequested(
+                                &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                                    let (Some(args), Some(env)) = (args, env_ab.as_ref()) else { return Ok(()) };
+                                    if let Ok(req) = args.Request() {
+                                        let mut uri = PWSTR::null();
+                                        let _ = req.Uri(&mut uri);
+                                        let u = pwstr_to_string(uri);
+                                        if !uri.is_null() { CoTaskMemFree(Some(uri.0 as *const _)); }
+                                        if u.starts_with(MEDIA_URL) {
+                                            if let Some(resp) = memory_response(env, MEDIA_HTML, "Content-Type: text/html; charset=utf-8") {
+                                                let _ = args.SetResponse(&resp);
+                                            }
+                                            return Ok(());
+                                        }
+                                        if state_ab.try_borrow().map(|s| s.cfg.adblock_enabled).unwrap_or(true) && adblock_ref.should_block(&u) {
+                                            let (code, hdr, body) = adblock::empty_response_for_context(
+                                                if u.ends_with(".js") { "script" } else if u.ends_with(".css") { "stylesheet" } else if u.ends_with(".png") || u.ends_with(".gif") || u.ends_with(".jpg") { "image" } else { "xhr" }
+                                            );
+                                            if let Some(resp) = memory_response_bytes(env, code, body, hdr) {
+                                                let _ = args.SetResponse(&resp);
+                                            }
+                                        }
+                                    }
+                                    Ok(())
+                                })),
+                                &mut ab_tok,
+                            )
                         };
                         if let Some(url) = state.borrow().tabs.iter().find(|t| t.id == id).map(|t| t.url.clone()) {
                             let _ = unsafe { wv.Navigate(&HSTRING::from(url)) };
@@ -1039,7 +1410,11 @@ fn main() {
                         "ready" => state.borrow().push_ui_state(),
                         "newTab" => {
                             let url = v.get("url").and_then(|x| x.as_str()).unwrap_or("https://twitch.tv");
-                            state.borrow_mut().create_tab(normalize_input_url(url));
+                            state.borrow_mut().create_tab(normalize_input_url(url), false);
+                        }
+                        "newGhostTab" => {
+                            let url = v.get("url").and_then(|x| x.as_str()).unwrap_or("https://duckduckgo.com");
+                            state.borrow_mut().create_tab(normalize_input_url(url), true);
                         }
                         "selectTab" => {
                             if let Some(id) = v.get("id").and_then(|x| x.as_u64()) {

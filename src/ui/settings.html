@@ -6,34 +6,45 @@
 <style>
   :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#46504f; }
   * { box-sizing: border-box; margin: 0; }
-  body { background: var(--iron); color: var(--cream); font: 12.5px/1.4 "Segoe UI", system-ui, sans-serif; padding: 0; user-select: none; }
-  header { background: var(--iron-dd); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--aqua); }
+  body { background: var(--iron); color: var(--cream); font: 12.5px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; }
+  header { background: var(--iron-dd); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--aqua); position: sticky; top: 0; z-index: 5; }
   .brand { font-weight: 700; letter-spacing: 2.5px; font-size: 12px; }
-  main { padding: 12px 14px 16px; display: grid; gap: 12px; }
-  section { background: var(--iron-d); border-left: 3px solid var(--line); padding: 10px 12px; display: grid; gap: 8px; }
+  .h-acts { display: flex; gap: 6px; }
+  main { padding: 12px 14px 24px; display: grid; gap: 12px; max-width: 860px; margin: 0 auto; }
+  section { background: var(--iron-d); border-left: 3px solid var(--line); padding: 11px 13px; display: grid; gap: 8px; }
   section.obs-ok { border-left-color: var(--aqua); }
   section.obs-live { border-left-color: var(--rust); }
-  h2 { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--aqua); }
-  .row { display: flex; gap: 6px; align-items: center; }
-  .row input[type="text"], .row input[type="password"], .row input[type="number"] { flex: 1; min-width: 0; background: var(--iron-dd); border: 1.5px solid var(--line); color: var(--cream); font: inherit; font-size: 12px; padding: 5px 8px; }
-  .row input[type="number"] { flex: 0 0 76px; }
+  h2 { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--aqua); display: flex; align-items: center; justify-content: space-between; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .row input[type="text"], .row input[type="password"], .row input[type="number"] { flex: 1; min-width: 140px; background: var(--iron-dd); border: 1.5px solid var(--line); color: var(--cream); font: inherit; font-size: 12px; padding: 5px 8px; }
+  .row input[type="number"] { flex: 0 0 76px; min-width: 76px; }
   button { font: inherit; font-weight: 700; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; padding: 6px 10px; border: 0; background: var(--heat); color: var(--iron-dd); cursor: pointer; white-space: nowrap; }
   button:hover { filter: brightness(1.12); }
   button.ghost { background: transparent; color: var(--cream); outline: 1.5px solid var(--line); outline-offset: -1.5px; }
+  button.aqua { background: var(--aqua); color: var(--iron-dd); }
   button.mini { padding: 4px 8px; font-size: 10px; }
   label.sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 76px; overflow-y: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 92px; overflow-y: auto; }
   .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; background: var(--iron-dd); border: 1px solid var(--line); border-radius: 99px; font-size: 11px; }
   .chip button { padding: 0 2px; background: transparent; color: var(--muted); font-size: 12px; outline: 0; }
   .chip button:hover { color: var(--rust); }
+  .list { max-height: 180px; overflow-y: auto; display: grid; gap: 3px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; background: var(--iron-dd); font-size: 12px; min-width: 0; }
+  .item .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .item .txt:hover { color: var(--aqua); }
+  .item select { font: inherit; font-size: 10.5px; background: var(--iron); color: var(--cream); border: 1px solid var(--line); padding: 2px 4px; }
   .msg { font-size: 11.5px; color: var(--aqua); min-height: 15px; }
+  .note { font-size: 11px; color: var(--muted); }
   .browsers { display: flex; flex-wrap: wrap; gap: 6px; }
 </style>
 </head>
 <body>
 <header>
   <span class="brand">SAFEBROWSE SETTINGS</span>
-  <button class="mini ghost" id="close" type="button">Close</button>
+  <div class="h-acts">
+    <button class="mini aqua" id="openMedia" type="button">Media Diagnostics</button>
+    <button class="mini ghost" id="close" type="button">Close</button>
+  </div>
 </header>
 <main>
   <section id="obsSec">
@@ -52,7 +63,33 @@
   </section>
 
   <section>
-    <h2>Import from Other Browsers</h2>
+    <h2>Privacy &amp; Shield Rules</h2>
+    <label class="sw"><span>Strict Mode (shield everything except Allowlist)</span><input id="strictMode" type="checkbox"></label>
+    <label class="sw"><span>Cloak &amp; blur address bar while On Air</span><input id="cloakUrl" type="checkbox"></label>
+    <label class="sw"><span>Native Ad &amp; Tracker Blocking (<span id="adCount">0</span> domains)</span><input id="adblockOn" type="checkbox"></label>
+    <div class="note">Targeted filter excludes MEDIA/FONT so Twitch &amp; YouTube video streams bypass COM marshaling for full performance.</div>
+  </section>
+
+  <section>
+    <h2><span>Blocked Sites &amp; Per-Site Level</span><span id="blockCount">0</span></h2>
+    <div class="row">
+      <input id="newHost" type="text" placeholder="Add domain (e.g. bank.com)">
+      <button id="addHost" class="mini" type="button">Add</button>
+    </div>
+    <div class="list" id="blockList"></div>
+  </section>
+
+  <section>
+    <h2>Names &amp; Addresses to Blur</h2>
+    <div class="row">
+      <input id="newTerm" type="text" placeholder="Name, street, phone...">
+      <button id="addTerm" class="mini" type="button">Add</button>
+    </div>
+    <div class="chips" id="terms"></div>
+  </section>
+
+  <section>
+    <h2>Import from Other Browsers (Zero CSV)</h2>
     <div class="browsers" id="browsers"></div>
     <div class="row">
       <button class="ghost mini" id="importBookmarks" type="button">Bookmarks File</button>
@@ -64,12 +101,28 @@
   </section>
 
   <section>
-    <h2>Names &amp; Addresses to Blur</h2>
+    <h2><span>History</span><span id="histCount">0</span></h2>
     <div class="row">
-      <input id="newTerm" type="text" placeholder="Name, street, phone...">
-      <button id="addTerm" class="mini" type="button">Add</button>
+      <input id="histFilter" type="text" placeholder="Search history...">
+      <button class="ghost mini" id="clearHist" type="button">Clear</button>
     </div>
-    <div class="chips" id="terms"></div>
+    <div class="list" id="histList"></div>
+  </section>
+
+  <section>
+    <h2><span>DPAPI Password Vault</span><span id="vaultCount">0</span></h2>
+    <div class="note">Stored encrypted with Windows DPAPI (<code>b"IMC-SafeBrowse-vault-v1"</code>). Copy puts the password on your clipboard without showing it on stream.</div>
+    <div class="list" id="vaultList"></div>
+  </section>
+
+  <section>
+    <h2>Chrome MV3 Extensions (WebView2)</h2>
+    <div class="note">Supports unpacked MV3 content scripts, storage, scripting &amp; options pages. Chrome-only APIs like <code>tabCapture</code> / <code>offscreen</code> and Firefox <code>.xpi</code> add-ons are unsupported — use built-in Stream Safe &amp; Audio Routing instead.</div>
+    <div class="row">
+      <input id="extPath" type="text" placeholder="Folder path of unpacked MV3 extension (e.g. C:\...\dist\chrome)">
+      <button id="loadExt" class="mini" type="button">Load Unpacked</button>
+    </div>
+    <div class="msg" id="extMsg"></div>
   </section>
 </main>
 <script>
@@ -77,6 +130,26 @@
   const post = (m) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m);
   const $ = (id) => document.getElementById(id);
   let pickKind = '';
+  let lastHistory = [];
+
+  function drawHistory() {
+    const q = ($('histFilter').value || '').toLowerCase().trim();
+    const list = $('histList');
+    list.textContent = '';
+    const filtered = q ? lastHistory.filter((h) => (h.title || '').toLowerCase().includes(q) || (h.url || '').toLowerCase().includes(q)) : lastHistory;
+    $('histCount').textContent = String(lastHistory.length);
+    for (const h of filtered.slice(0, 60)) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      txt.textContent = (h.title || h.url) + ' — ' + h.url;
+      txt.title = h.url;
+      txt.addEventListener('click', () => post({ cmd: 'openUrl', url: h.url }));
+      row.appendChild(txt);
+      list.appendChild(row);
+    }
+  }
 
   window.__applySettings = function (s) {
     $('obsEnabled').checked = !!s.obsEnabled;
@@ -87,20 +160,53 @@
     $('obsSec').className = obs.connected && (obs.streaming || obs.recording) ? 'obs-live' : obs.connected ? 'obs-ok' : '';
     $('obsStatus').textContent = obs.connected ? ('Connected' + (obs.streaming ? ' • LIVE' : '') + (obs.recording ? ' • REC' : '')) : (obs.error || 'Off');
 
+    $('strictMode').checked = !!s.strict;
+    $('cloakUrl').checked = s.cloakUrl !== false;
+    $('adblockOn').checked = s.adblockEnabled !== false;
+    $('adCount').textContent = String(s.adblockCount || 0);
+
+    // Blocked sites + per-site shield level
+    const bl = s.blocklist || [];
+    const levels = s.siteLevels || {};
+    $('blockCount').textContent = String(bl.length);
+    const blEl = $('blockList');
+    blEl.textContent = '';
+    for (const h of bl) {
+      const row = document.createElement('div');
+      row.className = 'item';
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      txt.textContent = h;
+      const sel = document.createElement('select');
+      for (const [val, lbl] of [['cover', 'Cover'], ['blur', 'Blur'], ['redact', 'Redact']]) {
+        const o = document.createElement('option');
+        o.value = val; o.textContent = lbl;
+        sel.appendChild(o);
+      }
+      sel.value = levels[h] || 'cover';
+      sel.addEventListener('change', () => post({ cmd: 'setSiteLevel', host: h, level: sel.value }));
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'mini ghost'; rm.textContent = '×';
+      rm.addEventListener('click', () => post({ cmd: 'removeHost', host: h }));
+      row.append(txt, sel, rm);
+      blEl.appendChild(row);
+    }
+
+    // Browsers
     const br = $('browsers');
     br.textContent = '';
     for (const name of (s.browsers || [])) {
       const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mini';
+      b.type = 'button'; b.className = 'mini';
       b.textContent = 'Import ' + name + ' (Zero CSV)';
-      b.title = 'Imports bookmarks, history, and autofill blur terms directly from ' + name;
       b.addEventListener('click', () => post({ cmd: 'importBrowserAll', browser: name }));
       br.appendChild(b);
     }
 
     if (s.importMsg != null) $('importMsg').textContent = s.importMsg;
+    if (s.extMsg != null) $('extMsg').textContent = s.extMsg;
 
+    // Terms
     const tl = $('terms');
     tl.textContent = '';
     for (const t of (s.redactTerms || [])) {
@@ -109,29 +215,38 @@
       const txt = document.createElement('span');
       txt.textContent = t;
       const x = document.createElement('button');
-      x.type = 'button';
-      x.setAttribute('aria-label', 'Remove ' + t);
-      const sx = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      sx.setAttribute('viewBox', '0 0 24 24');
-      sx.setAttribute('width', '12');
-      sx.setAttribute('height', '12');
-      sx.setAttribute('fill', 'none');
-      sx.setAttribute('stroke', 'currentColor');
-      sx.setAttribute('stroke-width', '2.5');
-      sx.setAttribute('stroke-linecap', 'round');
-      const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      p1.setAttribute('d', 'M18 6l-12 12');
-      const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      p2.setAttribute('d', 'M6 6l12 12');
-      sx.append(p1, p2);
-      x.appendChild(sx);
+      x.type = 'button'; x.textContent = '×';
       x.addEventListener('click', () => post({ cmd: 'removeTerm', term: t }));
       chip.append(txt, x);
       tl.appendChild(chip);
     }
+
+    // History
+    lastHistory = s.history || [];
+    drawHistory();
+
+    // Vault
+    const logins = s.vault || [];
+    $('vaultCount').textContent = String(logins.length);
+    const vl = $('vaultList');
+    vl.textContent = '';
+    for (let i = 0; i < logins.length; i++) {
+      const l = logins[i];
+      const row = document.createElement('div');
+      row.className = 'item';
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      txt.textContent = l.name + ' (' + l.username + ')';
+      const cp = document.createElement('button');
+      cp.type = 'button'; cp.className = 'mini ghost'; cp.textContent = 'Copy PW';
+      cp.addEventListener('click', () => post({ cmd: 'copyVaultPw', index: i }));
+      row.append(txt, cp);
+      vl.appendChild(row);
+    }
   };
 
   $('close').addEventListener('click', () => post({ cmd: 'closeSettings' }));
+  $('openMedia').addEventListener('click', () => post({ cmd: 'openMedia' }));
   $('obsSave').addEventListener('click', () => post({
     cmd: 'saveObs',
     enabled: $('obsEnabled').checked,
@@ -140,9 +255,17 @@
     port: Number($('obsPort').value) || 4455,
     password: $('obsPass').value
   }));
-  $('obsEnabled').addEventListener('change', () => $('obsSave').click());
-  $('obsOnStream').addEventListener('change', () => $('obsSave').click());
-  $('obsOnRecord').addEventListener('change', () => $('obsSave').click());
+  for (const id of ['obsEnabled', 'obsOnStream', 'obsOnRecord']) $(id).addEventListener('change', () => $('obsSave').click());
+
+  $('strictMode').addEventListener('change', () => post({ cmd: 'setFlag', key: 'strict', value: $('strictMode').checked }));
+  $('cloakUrl').addEventListener('change', () => post({ cmd: 'setFlag', key: 'cloak_url', value: $('cloakUrl').checked }));
+  $('adblockOn').addEventListener('change', () => post({ cmd: 'setFlag', key: 'adblock_enabled', value: $('adblockOn').checked }));
+
+  $('addHost').addEventListener('click', () => {
+    const h = $('newHost').value.trim();
+    if (h) { post({ cmd: 'addHost', host: h }); $('newHost').value = ''; }
+  });
+  $('newHost').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addHost').click(); });
 
   $('addTerm').addEventListener('click', () => {
     const t = $('newTerm').value.trim();
@@ -150,19 +273,22 @@
   });
   $('newTerm').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addTerm').click(); });
 
-  function startPick(kind, accept) {
-    pickKind = kind;
-    $('filePick').accept = accept;
-    $('filePick').click();
-  }
+  $('histFilter').addEventListener('input', drawHistory);
+  $('clearHist').addEventListener('click', () => post({ cmd: 'clearHistory' }));
+
+  $('loadExt').addEventListener('click', () => {
+    const p = $('extPath').value.trim();
+    if (p) post({ cmd: 'loadExtension', path: p });
+  });
+
+  function startPick(kind, accept) { pickKind = kind; $('filePick').accept = accept; $('filePick').click(); }
   $('importBookmarks').addEventListener('click', () => startPick('bookmarks', '.html,.htm,.json'));
   $('importPasswords').addEventListener('click', () => startPick('passwords', '.csv'));
   $('importAutofill').addEventListener('click', () => startPick('autofill', '.csv'));
   $('filePick').addEventListener('change', async () => {
     const f = $('filePick').files && $('filePick').files[0];
     if (!f) return;
-    const text = await f.text();
-    post({ cmd: 'importFile', kind: pickKind, text });
+    post({ cmd: 'importFile', kind: pickKind, text: await f.text() });
     $('filePick').value = '';
   });
 

@@ -48,6 +48,7 @@
 <body>
   <div class="tabs" id="tabs">
     <button class="newtab" id="newTab" title="New Tab" aria-label="New Tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg></button>
+    <button class="newtab" id="newGhost" title="New Ghost Tab (ephemeral, zero history)" aria-label="New Ghost Tab" style="color:#4FBBBC"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11a7 7 0 0 1 14 0v7a1.78 1.78 0 0 1 -3.1 1.4a1.65 1.65 0 0 0 -2.6 0a1.65 1.65 0 0 1 -2.6 0a1.65 1.65 0 0 0 -2.6 0a1.78 1.78 0 0 1 -3.1 -1.4v-7"/><path d="M10 10l.01 0"/><path d="M14 10l.01 0"/><path d="M10 14a3.5 3.5 0 0 0 4 0"/></svg></button>
   </div>
   <div class="nav">
     <button class="btn" id="back" title="Back" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg></button>
@@ -96,6 +97,7 @@
   function renderTabs() {
     const strip = $('tabs');
     const addBtn = $('newTab');
+    const ghostBtn = $('newGhost');
     strip.textContent = '';
     for (const t of state.tabs) {
       const el = document.createElement('div');
@@ -111,7 +113,7 @@
 
       const title = document.createElement('span');
       title.className = 'title';
-      title.textContent = t.shielded ? 'Protected Tab' : (t.title || 'New Tab');
+      title.textContent = t.shielded ? 'Protected Tab' : (t.ghost ? 'Ghost: ' : '') + (t.title || 'New Tab');
 
       const close = document.createElement('button');
       close.className = 'icon-btn';
@@ -123,7 +125,7 @@
       el.append(mute, title, close);
       strip.appendChild(el);
     }
-    strip.appendChild(addBtn);
+    strip.append(addBtn, ghostBtn);
   }
 
   function renderBar() {
@@ -175,6 +177,7 @@
   };
 
   $('newTab').addEventListener('click', () => post({ cmd: 'newTab', url: 'https://twitch.tv' }));
+  $('newGhost').addEventListener('click', () => post({ cmd: 'newGhostTab', url: 'https://duckduckgo.com' }));
   $('back').addEventListener('click', () => post({ cmd: 'back' }));
   $('fwd').addEventListener('click', () => post({ cmd: 'forward' }));
   $('reload').addEventListener('click', () => post({ cmd: 'reload' }));

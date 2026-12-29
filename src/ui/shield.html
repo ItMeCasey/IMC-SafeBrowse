@@ -6,17 +6,43 @@
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; background: #141919; color: #E2DAC2; font-family: "Segoe UI", system-ui, sans-serif; display: grid; place-items: center; user-select: none; }
-  .card { max-width: 460px; width: 90vw; background: #1A2020; border: 2px solid #EC4624; border-top: 7px solid #EC4624; border-radius: 12px; padding: 34px 28px; text-align: center; box-shadow: 0 24px 64px rgba(0,0,0,.75); }
-  .pill { display: inline-block; padding: 5px 14px; border-radius: 99px; background: #EC4624; color: #141919; font-weight: 800; font-size: 11px; letter-spacing: 2px; margin-bottom: 16px; }
-  h1 { font-size: 25px; color: #F6F0DF; margin-bottom: 10px; }
-  p { font-size: 14px; color: #9aa39f; line-height: 1.45; }
+  .card { max-width: 480px; width: 92vw; background: #1A2020; border: 2px solid #EC4624; border-top: 7px solid #EC4624; border-radius: 12px; padding: 32px 26px; text-align: center; box-shadow: 0 24px 64px rgba(0,0,0,.75); }
+  .pill { display: inline-block; padding: 5px 14px; border-radius: 99px; background: #EC4624; color: #141919; font-weight: 800; font-size: 11px; letter-spacing: 2px; margin-bottom: 14px; }
+  h1 { font-size: 24px; color: #F6F0DF; margin-bottom: 8px; }
+  p { font-size: 13.5px; color: #9aa39f; line-height: 1.45; margin-bottom: 20px; }
+  .host { color: #4FBBBC; font-weight: 600; }
+  .row { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+  button { padding: 8px 13px; border-radius: 5px; border: 0; font: 700 11px "Segoe UI", system-ui, sans-serif; letter-spacing: .6px; text-transform: uppercase; cursor: pointer; background: #F39120; color: #141919; }
+  button:hover { filter: brightness(1.12); }
+  button.ghost { background: transparent; color: #E2DAC2; border: 1.5px solid #46504F; }
+  button.safe { background: #4FBBBC; color: #141919; }
 </style>
 </head>
 <body>
   <div class="card">
     <div class="pill">ON AIR — PROTECTED</div>
     <h1>Tab Hidden for Stream Safety</h1>
-    <p>This page's WebView2 surface is completely hidden while On Air is active so nothing can leak on OBS.</p>
+    <p><span class="host" id="host">This tab</span> is completely hidden behind this shield so nothing can leak on OBS.</p>
+    <div class="row">
+      <button class="ghost" id="peek" type="button">Peek (5s)</button>
+      <button class="ghost" id="blur" type="button">Blur</button>
+      <button class="ghost" id="redact" type="button">Redact</button>
+      <button class="safe" id="safe" type="button">Mark Safe</button>
+      <button id="off" type="button">Off Air</button>
+    </div>
   </div>
+<script>
+(function () {
+  const post = (m) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m);
+  window.__applyShield = function (s) {
+    document.getElementById('host').textContent = (s && s.host) || 'This tab';
+  };
+  document.getElementById('peek').addEventListener('click', () => post({ cmd: 'peek' }));
+  document.getElementById('blur').addEventListener('click', () => post({ cmd: 'setLevel', level: 'blur' }));
+  document.getElementById('redact').addEventListener('click', () => post({ cmd: 'setLevel', level: 'redact' }));
+  document.getElementById('safe').addEventListener('click', () => post({ cmd: 'markSafe' }));
+  document.getElementById('off').addEventListener('click', () => post({ cmd: 'turnOffOnAir' }));
+})();
+</script>
 </body>
 </html>
