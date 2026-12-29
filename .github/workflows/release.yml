@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Verify tag matches Cargo.toml version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          if ($tag -ne $ver) {
+            Write-Error "Tag v$tag does not match Cargo.toml version $ver"
+            exit 1
+          }
+          "VERSION=$ver" >> $env:GITHUB_ENV
+
+      - name: Run unit tests
+        run: cargo test --locked
+
+      - name: Build release executable
+        run: cargo build --release --locked
+
+      - name: Package zip & checksums
+        shell: pwsh
+        run: |
+          $ver = if ($env:VERSION) { $env:VERSION } else { (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $zip = "dist/imc-safebrowse-win-x64-$ver.zip"
+          Compress-Archive -Path "target/release/imc-safebrowse.exe", "README.md", "PRIVACY.md" -DestinationPath $zip -Force
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  imc-safebrowse-win-x64-$ver.zip" | Out-File -FilePath dist/SHA256SUMS.txt -Encoding ascii
+          "ZIP=$zip" >> $env:GITHUB_ENV
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" "$env:ZIP" "dist/SHA256SUMS.txt" --latest --generate-notes --title "IMC SafeBrowse ${{ github.ref_name }}"
