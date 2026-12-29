@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IMC SafeBrowse — Settings</title>
+<style>
+  :root { --iron:#222A2A; --iron-d:#1A2020; --iron-dd:#141919; --aqua:#4FBBBC; --heat:#F39120; --rust:#EC4624; --cream:#E2DAC2; --muted:#9aa39f; --line:#46504f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--iron); color: var(--cream); font: 12.5px/1.4 "Segoe UI", system-ui, sans-serif; padding: 0; user-select: none; }
+  header { background: var(--iron-dd); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--aqua); }
+  .brand { font-weight: 700; letter-spacing: 2.5px; font-size: 12px; }
+  main { padding: 12px 14px 16px; display: grid; gap: 12px; }
+  section { background: var(--iron-d); border-left: 3px solid var(--line); padding: 10px 12px; display: grid; gap: 8px; }
+  section.obs-ok { border-left-color: var(--aqua); }
+  section.obs-live { border-left-color: var(--rust); }
+  h2 { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--aqua); }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row input[type="text"], .row input[type="password"], .row input[type="number"] { flex: 1; min-width: 0; background: var(--iron-dd); border: 1.5px solid var(--line); color: var(--cream); font: inherit; font-size: 12px; padding: 5px 8px; }
+  .row input[type="number"] { flex: 0 0 76px; }
+  button { font: inherit; font-weight: 700; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; padding: 6px 10px; border: 0; background: var(--heat); color: var(--iron-dd); cursor: pointer; white-space: nowrap; }
+  button:hover { filter: brightness(1.12); }
+  button.ghost { background: transparent; color: var(--cream); outline: 1.5px solid var(--line); outline-offset: -1.5px; }
+  button.mini { padding: 4px 8px; font-size: 10px; }
+  label.sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 76px; overflow-y: auto; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; background: var(--iron-dd); border: 1px solid var(--line); border-radius: 99px; font-size: 11px; }
+  .chip button { padding: 0 2px; background: transparent; color: var(--muted); font-size: 12px; outline: 0; }
+  .chip button:hover { color: var(--rust); }
+  .msg { font-size: 11.5px; color: var(--aqua); min-height: 15px; }
+  .browsers { display: flex; flex-wrap: wrap; gap: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">SAFEBROWSE SETTINGS</span>
+  <button class="mini ghost" id="close" type="button">Close</button>
+</header>
+<main>
+  <section id="obsSec">
+    <h2>OBS WebSocket v5 Auto-On-Air</h2>
+    <label class="sw"><span>Enable OBS Auto-On-Air</span><input id="obsEnabled" type="checkbox"></label>
+    <div class="row">
+      <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input id="obsOnStream" type="checkbox"> Live</label>
+      <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input id="obsOnRecord" type="checkbox"> Recording</label>
+      <span id="obsStatus" style="margin-left:auto;font-size:11px;color:#9aa39f">Off</span>
+    </div>
+    <div class="row">
+      <input id="obsPort" type="number" min="1" max="65535" placeholder="4455">
+      <input id="obsPass" type="password" placeholder="OBS password (saved with DPAPI)">
+      <button id="obsSave" type="button">Save</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Import from Other Browsers</h2>
+    <div class="browsers" id="browsers"></div>
+    <div class="row">
+      <button class="ghost mini" id="importBookmarks" type="button">Bookmarks File</button>
+      <button class="ghost mini" id="importPasswords" type="button">Passwords CSV</button>
+      <button class="ghost mini" id="importAutofill" type="button">Autofill CSV (+ Blur)</button>
+      <input id="filePick" type="file" hidden>
+    </div>
+    <div class="msg" id="importMsg"></div>
+  </section>
+
+  <section>
+    <h2>Names &amp; Addresses to Blur</h2>
+    <div class="row">
+      <input id="newTerm" type="text" placeholder="Name, street, phone...">
+      <button id="addTerm" class="mini" type="button">Add</button>
+    </div>
+    <div class="chips" id="terms"></div>
+  </section>
+</main>
+<script>
+(function () {
+  const post = (m) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m);
+  const $ = (id) => document.getElementById(id);
+  let pickKind = '';
+
+  window.__applySettings = function (s) {
+    $('obsEnabled').checked = !!s.obsEnabled;
+    $('obsOnStream').checked = s.obsOnStream !== false;
+    $('obsOnRecord').checked = s.obsOnRecord !== false;
+    if (document.activeElement !== $('obsPort')) $('obsPort').value = s.obsPort || 4455;
+    const obs = s.obs || {};
+    $('obsSec').className = obs.connected && (obs.streaming || obs.recording) ? 'obs-live' : obs.connected ? 'obs-ok' : '';
+    $('obsStatus').textContent = obs.connected ? ('Connected' + (obs.streaming ? ' • LIVE' : '') + (obs.recording ? ' • REC' : '')) : (obs.error || 'Off');
+
+    const br = $('browsers');
+    br.textContent = '';
+    for (const name of (s.browsers || [])) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini';
+      b.textContent = 'Import ' + name + ' Bookmarks';
+      b.addEventListener('click', () => post({ cmd: 'importBrowserBookmarks', browser: name }));
+      br.appendChild(b);
+    }
+
+    if (s.importMsg != null) $('importMsg').textContent = s.importMsg;
+
+    const tl = $('terms');
+    tl.textContent = '';
+    for (const t of (s.redactTerms || [])) {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      const txt = document.createElement('span');
+      txt.textContent = t;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '×';
+      x.addEventListener('click', () => post({ cmd: 'removeTerm', term: t }));
+      chip.append(txt, x);
+      tl.appendChild(chip);
+    }
+  };
+
+  $('close').addEventListener('click', () => post({ cmd: 'closeSettings' }));
+  $('obsSave').addEventListener('click', () => post({
+    cmd: 'saveObs',
+    enabled: $('obsEnabled').checked,
+    onStream: $('obsOnStream').checked,
+    onRecord: $('obsOnRecord').checked,
+    port: Number($('obsPort').value) || 4455,
+    password: $('obsPass').value
+  }));
+  $('obsEnabled').addEventListener('change', () => $('obsSave').click());
+  $('obsOnStream').addEventListener('change', () => $('obsSave').click());
+  $('obsOnRecord').addEventListener('change', () => $('obsSave').click());
+
+  $('addTerm').addEventListener('click', () => {
+    const t = $('newTerm').value.trim();
+    if (t.length >= 2) { post({ cmd: 'addTerm', term: t }); $('newTerm').value = ''; }
+  });
+  $('newTerm').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addTerm').click(); });
+
+  function startPick(kind, accept) {
+    pickKind = kind;
+    $('filePick').accept = accept;
+    $('filePick').click();
+  }
+  $('importBookmarks').addEventListener('click', () => startPick('bookmarks', '.html,.htm,.json'));
+  $('importPasswords').addEventListener('click', () => startPick('passwords', '.csv'));
+  $('importAutofill').addEventListener('click', () => startPick('autofill', '.csv'));
+  $('filePick').addEventListener('change', async () => {
+    const f = $('filePick').files && $('filePick').files[0];
+    if (!f) return;
+    const text = await f.text();
+    post({ cmd: 'importFile', kind: pickKind, text });
+    $('filePick').value = '';
+  });
+
+  post({ cmd: 'settingsReady' });
+})();
+</script>
+</body>
+</html>

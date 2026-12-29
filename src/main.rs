@@ -43,12 +43,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 const CHROME_HTML: &str = include_str!("ui/chrome.html");
 const SHIELD_HTML: &str = include_str!("ui/shield.html");
+const SETTINGS_HTML: &str = include_str!("ui/settings.html");
 const REDACT_JS: &str = include_str!("redact.js");
 const HK_ON_AIR: i32 = 1;
 const HK_PANIC: i32 = 2;
 const UI_ORIGIN: &str = "https://imc-ui.local";
 const CHROME_URL: &str = "https://imc-ui.local/chrome.html";
 const SHIELD_URL: &str = "https://imc-ui.local/shield.html";
+const SETTINGS_URL: &str = "https://imc-ui.local/settings.html";
 const CHROME_HEIGHT_LOGICAL: f64 = 84.0;
 
 #[derive(Debug)]
@@ -56,8 +58,10 @@ enum AppEvent {
     EnvReady(ICoreWebView2Environment),
     UiReady(ICoreWebView2Controller),
     ShieldReady(ICoreWebView2Controller),
+    SettingsReady(ICoreWebView2Controller),
     TabReady { id: u64, controller: ICoreWebView2Controller },
     UiIpc(String),
+    SettingsIpc(String),
     TabTitle { id: u64, title: String },
     TabUrl { id: u64, url: String },
     TabAudio { id: u64, playing: bool },
@@ -82,6 +86,9 @@ struct AppState {
     env: Option<ICoreWebView2Environment>,
     ui: Option<ICoreWebView2Controller>,
     shield: Option<ICoreWebView2Controller>,
+    settings_ctrl: Option<ICoreWebView2Controller>,
+    settings_open: bool,
+    import_msg: String,
     tabs: Vec<Tab>,
     active_id: Option<u64>,
     next_id: u64,
@@ -123,7 +130,18 @@ impl AppState {
         }
         if let Some(sh) = &self.shield {
             let _ = unsafe { sh.SetBounds(content_rect) };
-            let _ = unsafe { sh.SetIsVisible(active_covered) };
+            let _ = unsafe { sh.SetIsVisible(active_covered && !self.settings_open) };
+        }
+        if let Some(sc) = &self.settings_ctrl {
+            let _ = unsafe { sc.SetBounds(content_rect) };
+            let _ = unsafe { sc.SetIsVisible(self.settings_open) };
+        }
+        if self.settings_open {
+            for t in &self.tabs {
+                if let Some(c) = &t.controller {
+                    let _ = unsafe { c.SetIsVisible(false) };
+                }
+            }
         }
         let active_protected = self.tabs.iter().any(|t| {
             Some(t.id) == self.active_id && should_shield(&self.cfg, &t.url, t.panic).is_some()
@@ -172,6 +190,33 @@ impl AppState {
             }
         });
         let js = format!("window.__applyState && window.__applyState({});", payload);
+        let _ = unsafe { wv.ExecuteScript(&HSTRING::from(js), None) };
+    }
+
+    fn push_settings_state(&self) {
+        let Some(sc) = &self.settings_ctrl else { return };
+        let Ok(wv) = (unsafe { sc.CoreWebView2() }) else { return };
+        let browsers: Vec<String> = importer::detected_bookmark_files()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        let (connected, streaming, recording, ref error) = self.obs_status;
+        let payload = serde_json::json!({
+            "obsEnabled": self.cfg.obs_enabled,
+            "obsOnStream": self.cfg.obs_on_stream,
+            "obsOnRecord": self.cfg.obs_on_record,
+            "obsPort": self.cfg.obs_port,
+            "obs": {
+                "connected": connected,
+                "streaming": streaming,
+                "recording": recording,
+                "error": error,
+            },
+            "browsers": browsers,
+            "redactTerms": self.cfg.redact_terms,
+            "importMsg": self.import_msg,
+        });
+        let js = format!("window.__applySettings && window.__applySettings({});", payload);
         let _ = unsafe { wv.ExecuteScript(&HSTRING::from(js), None) };
     }
 
@@ -342,6 +387,9 @@ fn main() {
         env: None,
         ui: None,
         shield: None,
+        settings_ctrl: None,
+        settings_open: false,
+        import_msg: String::new(),
         tabs: Vec::new(),
         active_id: None,
         next_id: 1,
@@ -413,6 +461,7 @@ fn main() {
                     st.sync_all_redactions();
                     st.layout();
                     st.push_ui_state();
+                    st.push_settings_state();
                 }
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
@@ -457,6 +506,19 @@ fn main() {
                         },
                     ));
                     let _ = unsafe { env.CreateCoreWebView2Controller(hwnd, &sh_h) };
+
+                    let p3 = proxy.clone();
+                    let st_h = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
+                        move |hr, ctrl| {
+                            if hr.is_ok() {
+                                if let Some(c) = ctrl {
+                                    let _ = p3.send_event(AppEvent::SettingsReady(c));
+                                }
+                            }
+                            Ok(())
+                        },
+                    ));
+                    let _ = unsafe { env.CreateCoreWebView2Controller(hwnd, &st_h) };
                 }
                 AppEvent::UiReady(ctrl) => {
                     let env = state.borrow().env.clone().unwrap();
@@ -587,6 +649,216 @@ fn main() {
                     let mut st = state.borrow_mut();
                     st.shield = Some(ctrl);
                     st.layout();
+                }
+                AppEvent::SettingsReady(ctrl) => {
+                    let env = state.borrow().env.clone().unwrap();
+                    if let Ok(wv) = unsafe { ctrl.CoreWebView2() } {
+                        if let Ok(settings) = unsafe { wv.Settings() } {
+                            let _ = unsafe { settings.SetAreDevToolsEnabled(false) };
+                            let _ = unsafe { settings.SetIsStatusBarEnabled(false) };
+                            let _ = unsafe { settings.SetAreHostObjectsAllowed(false) };
+                            let _ = unsafe { settings.SetIsWebMessageEnabled(true) };
+                        }
+                        let filter = HSTRING::from(format!("{UI_ORIGIN}/*"));
+                        let _ = unsafe {
+                            wv.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
+                        };
+                        let mut tok = 0i64;
+                        let _ = unsafe {
+                            wv.add_WebResourceRequested(
+                                &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                                    if let Some(args) = args {
+                                        let hdr = "Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'";
+                                        if let Some(resp) = memory_response(&env, SETTINGS_HTML, hdr) {
+                                            let _ = args.SetResponse(&resp);
+                                        }
+                                    }
+                                    Ok(())
+                                })),
+                                &mut tok,
+                            )
+                        };
+                        let mut nav_tok = 0i64;
+                        let _ = unsafe {
+                            wv.add_NavigationStarting(
+                                &NavigationStartingEventHandler::create(Box::new(|_, args| {
+                                    if let Some(args) = args {
+                                        let mut uri = PWSTR::null();
+                                        let _ = args.Uri(&mut uri);
+                                        let u = pwstr_to_string(uri);
+                                        if !uri.is_null() {
+                                            CoTaskMemFree(Some(uri.0 as *const _));
+                                        }
+                                        if !u.starts_with(SETTINGS_URL) {
+                                            let _ = args.SetCancel(true);
+                                        }
+                                    }
+                                    Ok(())
+                                })),
+                                &mut nav_tok,
+                            )
+                        };
+                        let p = proxy.clone();
+                        let mut msg_tok = 0i64;
+                        let _ = unsafe {
+                            wv.add_WebMessageReceived(
+                                &WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+                                    if let Some(args) = args {
+                                        let mut src = PWSTR::null();
+                                        let _ = args.Source(&mut src);
+                                        let s = pwstr_to_string(src);
+                                        if !src.is_null() {
+                                            CoTaskMemFree(Some(src.0 as *const _));
+                                        }
+                                        if s != SETTINGS_URL {
+                                            return Ok(());
+                                        }
+                                        let mut json = PWSTR::null();
+                                        if args.WebMessageAsJson(&mut json).is_ok() {
+                                            let txt = pwstr_to_string(json);
+                                            if !json.is_null() {
+                                                CoTaskMemFree(Some(json.0 as *const _));
+                                            }
+                                            let _ = p.send_event(AppEvent::SettingsIpc(txt));
+                                        }
+                                    }
+                                    Ok(())
+                                })),
+                                &mut msg_tok,
+                            )
+                        };
+                        let _ = unsafe { wv.Navigate(&HSTRING::from(SETTINGS_URL)) };
+                    }
+                    let _ = unsafe { ctrl.SetIsVisible(false) };
+                    let mut st = state.borrow_mut();
+                    st.settings_ctrl = Some(ctrl);
+                    st.push_settings_state();
+                }
+                AppEvent::SettingsIpc(json) => {
+                    let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else { return };
+                    let cmd = v.get("cmd").and_then(|x| x.as_str()).unwrap_or("");
+                    match cmd {
+                        "settingsReady" => state.borrow().push_settings_state(),
+                        "closeSettings" => {
+                            let mut st = state.borrow_mut();
+                            st.settings_open = false;
+                            st.layout();
+                        }
+                        "saveObs" => {
+                            let enabled = v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let on_stream = v.get("onStream").and_then(|x| x.as_bool()).unwrap_or(true);
+                            let on_record = v.get("onRecord").and_then(|x| x.as_bool()).unwrap_or(true);
+                            let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(4455).clamp(1, 65535) as u16;
+                            let pw_in = v.get("password").and_then(|x| x.as_str()).unwrap_or("");
+                            let mut st = state.borrow_mut();
+                            st.cfg.obs_enabled = enabled;
+                            st.cfg.obs_on_stream = on_stream;
+                            st.cfg.obs_on_record = on_record;
+                            st.cfg.obs_port = port;
+                            if !pw_in.is_empty() {
+                                st.cfg.obs_password_enc = dpapi::protect_obs_password(pw_in);
+                            }
+                            config_io::save(&st.cfg);
+                            if let Some(h) = obs_handle_loop.borrow_mut().take() {
+                                h.stop();
+                            }
+                            if enabled {
+                                let pw = dpapi::unprotect_obs_password(&st.cfg.obs_password_enc);
+                                let tx = obs_tx.clone();
+                                *obs_handle_loop.borrow_mut() = Some(obs::spawn(port, pw, move |ev| {
+                                    let _ = tx.send(ev);
+                                }));
+                                st.obs_status = (false, false, false, "Connecting to OBS...".into());
+                            } else {
+                                st.obs_status = (false, false, false, "OBS off".into());
+                            }
+                            st.push_ui_state();
+                            st.push_settings_state();
+                        }
+                        "addTerm" => {
+                            let t = v.get("term").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+                            if t.len() >= 2 {
+                                let mut st = state.borrow_mut();
+                                if !st.cfg.redact_terms.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+                                    st.cfg.redact_terms.push(t);
+                                    config_io::save(&st.cfg);
+                                    st.sync_all_redactions();
+                                }
+                                st.push_settings_state();
+                            }
+                        }
+                        "removeTerm" => {
+                            let target = v.get("term").and_then(|x| x.as_str()).unwrap_or("").to_ascii_lowercase();
+                            let mut st = state.borrow_mut();
+                            st.cfg.redact_terms.retain(|x| x.to_ascii_lowercase() != target);
+                            config_io::save(&st.cfg);
+                            st.sync_all_redactions();
+                            st.push_settings_state();
+                        }
+                        "importBrowserBookmarks" => {
+                            let want = v.get("browser").and_then(|x| x.as_str()).unwrap_or("");
+                            let found = importer::detected_bookmark_files()
+                                .into_iter()
+                                .find(|(name, _)| name == want);
+                            let msg = if let Some((_, path)) = found {
+                                match std::fs::read_to_string(&path) {
+                                    Ok(txt) => {
+                                        let parsed = importer::parse_bookmarks_auto(&txt);
+                                        let mut cur = importer::load_bookmarks();
+                                        let n = importer::merge_bookmarks(&mut cur, parsed);
+                                        importer::save_bookmarks(&cur);
+                                        format!("Imported {n} new bookmarks from {want} (total: {}).", cur.len())
+                                    }
+                                    Err(e) => format!("Could not read {want} bookmarks: {e}"),
+                                }
+                            } else {
+                                format!("{want} bookmarks file not found.")
+                            };
+                            let mut st = state.borrow_mut();
+                            st.import_msg = msg;
+                            st.push_settings_state();
+                        }
+                        "importFile" => {
+                            let kind = v.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+                            let text = v.get("text").and_then(|x| x.as_str()).unwrap_or("");
+                            let mut st = state.borrow_mut();
+                            st.import_msg = match kind {
+                                "bookmarks" => {
+                                    let parsed = importer::parse_bookmarks_auto(text);
+                                    let mut cur = importer::load_bookmarks();
+                                    let n = importer::merge_bookmarks(&mut cur, parsed);
+                                    importer::save_bookmarks(&cur);
+                                    format!("Imported {n} new bookmarks (total: {}).", cur.len())
+                                }
+                                "passwords" => {
+                                    let logins = importer::parse_passwords_csv(text);
+                                    let n = logins.len();
+                                    let dir = config_io::app_dir();
+                                    let _ = std::fs::create_dir_all(&dir);
+                                    if let Ok(j) = serde_json::to_string_pretty(&logins) {
+                                        let _ = std::fs::write(dir.join("passwords.json"), j);
+                                    }
+                                    format!("Imported & DPAPI-encrypted {n} logins.")
+                                }
+                                "autofill" => {
+                                    let (profiles, terms) = importer::parse_autofill_csv(text);
+                                    let mut added = 0;
+                                    for t in terms {
+                                        if !st.cfg.redact_terms.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+                                            st.cfg.redact_terms.push(t);
+                                            added += 1;
+                                        }
+                                    }
+                                    config_io::save(&st.cfg);
+                                    st.sync_all_redactions();
+                                    format!("Imported {} profiles (+{added} terms added to Stream Safe blur).", profiles.len())
+                                }
+                                _ => "Unknown import type.".into(),
+                            };
+                            st.push_settings_state();
+                        }
+                        _ => {}
+                    }
                 }
                 AppEvent::TabReady { id, controller } => {
                     if let Ok(wv) = unsafe { controller.CoreWebView2() } {
@@ -808,6 +1080,12 @@ fn main() {
                             st.sync_all_redactions();
                             st.layout();
                             st.push_ui_state();
+                        }
+                        "openSettings" => {
+                            let mut st = state.borrow_mut();
+                            st.settings_open = !st.settings_open;
+                            st.layout();
+                            st.push_settings_state();
                         }
                         _ => {}
                     }

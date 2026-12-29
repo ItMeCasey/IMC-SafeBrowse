@@ -51,6 +51,7 @@
     </div>
     <button class="btn onair" id="onAir" title="Toggle On Air (Alt+Shift+S)">OFF AIR</button>
     <button class="btn panic" id="panic" title="Panic Shield Tab (Alt+Shift+X)">PANIC</button>
+    <button class="btn" id="settings" title="Settings &amp; Import">⚙</button>
     <span class="obs-dot" id="obsDot" title="OBS WebSocket: off"></span>
   </div>
 <script>
@@ -122,6 +123,7 @@
   $('reload').addEventListener('click', () => post({ cmd: 'reload' }));
   $('onAir').addEventListener('click', () => post({ cmd: 'toggleOnAir' }));
   $('panic').addEventListener('click', () => post({ cmd: 'togglePanic' }));
+  $('settings').addEventListener('click', () => post({ cmd: 'openSettings' }));
   $('revealUrl').addEventListener('click', () => {
     urlRevealed = true;
     renderBar();
