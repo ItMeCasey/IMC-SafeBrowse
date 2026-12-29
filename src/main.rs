@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod config_io;
+mod dpapi;
 mod obs;
 mod rules;
 
@@ -31,12 +33,18 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::HiDpi::{
     GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_SHIFT,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     MessageBoxW, SetWindowTextW, MB_ICONERROR, MB_OK,
 };
 
 const CHROME_HTML: &str = include_str!("ui/chrome.html");
 const SHIELD_HTML: &str = include_str!("ui/shield.html");
+const REDACT_JS: &str = include_str!("redact.js");
+const HK_ON_AIR: i32 = 1;
+const HK_PANIC: i32 = 2;
 const UI_ORIGIN: &str = "https://imc-ui.local";
 const CHROME_URL: &str = "https://imc-ui.local/chrome.html";
 const SHIELD_URL: &str = "https://imc-ui.local/shield.html";
@@ -53,7 +61,6 @@ enum AppEvent {
     TabUrl { id: u64, url: String },
     TabAudio { id: u64, playing: bool },
     TabMuted { id: u64, muted: bool },
-    Obs(obs::ObsEvent),
 }
 
 struct Tab {
@@ -202,6 +209,44 @@ impl AppState {
         let tab = self.tabs.iter().find(|t| t.id == aid)?;
         unsafe { tab.controller.as_ref()?.CoreWebView2().ok() }
     }
+
+    fn sync_tab_redaction(&self, tab: &Tab) {
+        let Some(c) = &tab.controller else { return };
+        let Ok(wv) = (unsafe { c.CoreWebView2() }) else { return };
+        let shielded = should_shield(&self.cfg, &tab.url, tab.panic).is_some();
+        let mode = if !shielded {
+            "off"
+        } else {
+            match site_level(&self.cfg, &tab.url, tab.panic) {
+                ShieldLevel::Cover => "off", // page controller is hidden anyway
+                ShieldLevel::Blur => "blur",
+                ShieldLevel::Redact => "redact",
+            }
+        };
+        let host = rules::normalize_host(&tab.url);
+        let finance = rules::DEFAULT_BLOCKLIST.iter().any(|p| {
+            let p = *p;
+            (p.contains("bank") || p.contains("chase") || p.contains("wells") || p.contains("citi")
+                || p.contains("capitalone") || p.contains("discover") || p.contains("americanexpress")
+                || p.contains("sofi") || p.contains("chime") || p.contains("paypal") || p.contains("venmo")
+                || p.contains("cash.app") || p.contains("stripe") || p.contains("amazon") || p.contains("schwab")
+                || p.contains("fidelity") || p.contains("vanguard") || p.contains("robinhood") || p.contains("coinbase"))
+                && rules::host_matches(&host, p)
+        });
+        let payload = serde_json::json!({
+            "mode": mode,
+            "terms": self.cfg.redact_terms,
+            "finance": finance,
+        });
+        let js = format!("window.__imcSafeApply && window.__imcSafeApply({});", payload);
+        let _ = unsafe { wv.ExecuteScript(&HSTRING::from(js), None) };
+    }
+
+    fn sync_all_redactions(&self) {
+        for t in &self.tabs {
+            self.sync_tab_redaction(t);
+        }
+    }
 }
 
 fn memory_response(
@@ -281,11 +326,12 @@ fn main() {
         .expect("window");
     let hwnd = HWND(window.hwnd() as *mut _);
 
+    let loaded_cfg = config_io::load();
     let state = Rc::new(RefCell::new(AppState {
         hwnd,
-        cfg: SafeConfig::default(),
+        cfg: loaded_cfg.clone(),
         on_air_by_obs: false,
-        obs_status: (false, false, false, "OBS off".into()),
+        obs_status: (false, false, false, if loaded_cfg.obs_enabled { "Waiting for OBS...".into() } else { "OBS off".into() }),
         env: None,
         ui: None,
         shield: None,
@@ -294,6 +340,23 @@ fn main() {
         next_id: 1,
         proxy: proxy.clone(),
     }));
+
+    // Register global hotkeys (Alt+Shift+S = On Air, Alt+Shift+X = Panic current tab)
+    unsafe {
+        let _ = RegisterHotKey(Some(hwnd), HK_ON_AIR, MOD_ALT | MOD_SHIFT, b'S' as u32);
+        let _ = RegisterHotKey(Some(hwnd), HK_PANIC, MOD_ALT | MOD_SHIFT, b'X' as u32);
+    }
+
+    // Start OBS WebSocket v5 auto-sync if enabled (bridges via Send-safe mpsc channel to STA thread)
+    let (obs_tx, obs_rx) = std::sync::mpsc::channel::<obs::ObsEvent>();
+    let obs_handle: Rc<RefCell<Option<obs::ObsHandle>>> = Rc::new(RefCell::new(None));
+    if loaded_cfg.obs_enabled {
+        let pw = dpapi::unprotect_obs_password(&loaded_cfg.obs_password_enc);
+        let tx = obs_tx.clone();
+        *obs_handle.borrow_mut() = Some(obs::spawn(loaded_cfg.obs_port, pw, move |ev| {
+            let _ = tx.send(ev);
+        }));
+    }
 
     // Create WebView2 environment asynchronously (no blocking message pump inside tao!)
     let data_dir = profile_dir();
@@ -316,13 +379,44 @@ fn main() {
         )
     };
 
-    // Keep handle alive for future OBS toggle support
-    let _obs_handle: Rc<RefCell<Option<obs::ObsHandle>>> = Rc::new(RefCell::new(None));
-
+    let obs_handle_loop = obs_handle.clone();
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
+            Event::MainEventsCleared => {
+                while let Ok(ev) = obs_rx.try_recv() {
+                    let mut st = state.borrow_mut();
+                    match ev {
+                        obs::ObsEvent::Status { connected, streaming, recording, error } => {
+                            st.obs_status = (connected, streaming, recording, error);
+                        }
+                        obs::ObsEvent::State { streaming, recording, initial } => {
+                            let should_on = (st.cfg.obs_on_stream && streaming) || (st.cfg.obs_on_record && recording);
+                            if should_on && !st.cfg.on_air {
+                                st.cfg.on_air = true;
+                                st.on_air_by_obs = true;
+                                config_io::save(&st.cfg);
+                            } else if !should_on && st.cfg.on_air && !initial && st.on_air_by_obs {
+                                st.cfg.on_air = false;
+                                st.on_air_by_obs = false;
+                                config_io::save(&st.cfg);
+                            }
+                        }
+                    }
+                    st.sync_all_redactions();
+                    st.layout();
+                    st.push_ui_state();
+                }
+            }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                unsafe {
+                    let _ = UnregisterHotKey(Some(hwnd), HK_ON_AIR);
+                    let _ = UnregisterHotKey(Some(hwnd), HK_PANIC);
+                }
+                if let Some(h) = obs_handle_loop.borrow_mut().take() {
+                    h.stop();
+                }
+                config_io::save(&state.borrow().cfg);
                 *control_flow = ControlFlow::Exit;
             }
             Event::WindowEvent { event: WindowEvent::Resized(_), .. } => {
@@ -571,6 +665,10 @@ fn main() {
                                 )
                             };
                         }
+                        // Inject all-frame pure-DOM redaction script before first paint
+                        let _ = unsafe {
+                            wv.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(REDACT_JS), None)
+                        };
                         if let Some(url) = state.borrow().tabs.iter().find(|t| t.id == id).map(|t| t.url.clone()) {
                             let _ = unsafe { wv.Navigate(&HSTRING::from(url)) };
                         }
@@ -579,6 +677,7 @@ fn main() {
                     if let Some(t) = st.tabs.iter_mut().find(|t| t.id == id) {
                         t.controller = Some(controller);
                     }
+                    st.sync_all_redactions();
                     st.layout();
                     st.push_ui_state();
                 }
@@ -595,6 +694,7 @@ fn main() {
                     if let Some(t) = st.tabs.iter_mut().find(|t| t.id == id) {
                         t.url = url;
                     }
+                    st.sync_all_redactions();
                     st.layout();
                     st.push_ui_state();
                 }
@@ -610,26 +710,6 @@ fn main() {
                     if let Some(t) = st.tabs.iter_mut().find(|t| t.id == id) {
                         t.muted = muted;
                     }
-                    st.push_ui_state();
-                }
-                AppEvent::Obs(ev) => {
-                    let mut st = state.borrow_mut();
-                    match ev {
-                        obs::ObsEvent::Status { connected, streaming, recording, error } => {
-                            st.obs_status = (connected, streaming, recording, error);
-                        }
-                        obs::ObsEvent::State { streaming, recording, initial } => {
-                            let should_on = (st.cfg.obs_on_stream && streaming) || (st.cfg.obs_on_record && recording);
-                            if should_on && !st.cfg.on_air {
-                                st.cfg.on_air = true;
-                                st.on_air_by_obs = true;
-                            } else if !should_on && st.cfg.on_air && !initial && st.on_air_by_obs {
-                                st.cfg.on_air = false;
-                                st.on_air_by_obs = false;
-                            }
-                        }
-                    }
-                    st.layout();
                     st.push_ui_state();
                 }
                 AppEvent::UiIpc(json) => {
@@ -707,6 +787,8 @@ fn main() {
                             let mut st = state.borrow_mut();
                             st.cfg.on_air = !st.cfg.on_air;
                             st.on_air_by_obs = false;
+                            config_io::save(&st.cfg);
+                            st.sync_all_redactions();
                             st.layout();
                             st.push_ui_state();
                         }
@@ -716,6 +798,7 @@ fn main() {
                             if let Some(t) = st.tabs.iter_mut().find(|t| Some(t.id) == aid) {
                                 t.panic = !t.panic;
                             }
+                            st.sync_all_redactions();
                             st.layout();
                             st.push_ui_state();
                         }
