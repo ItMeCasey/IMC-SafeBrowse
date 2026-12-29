@@ -7,8 +7,9 @@ use windows::Win32::Security::Cryptography::{
 };
 
 const OBS_ENTROPY: &[u8] = b"IMC-SafeBrowse-obs-v1";
+const VAULT_ENTROPY: &[u8] = b"IMC-SafeBrowse-vault-v1";
 
-pub fn protect_obs_password(plain: &str) -> String {
+fn protect_with(plain: &str, entropy: &[u8]) -> String {
     if plain.is_empty() {
         return String::new();
     }
@@ -18,8 +19,8 @@ pub fn protect_obs_password(plain: &str) -> String {
         pbData: data.as_ptr() as *mut u8,
     };
     let ent_blob = CRYPT_INTEGER_BLOB {
-        cbData: OBS_ENTROPY.len() as u32,
-        pbData: OBS_ENTROPY.as_ptr() as *mut u8,
+        cbData: entropy.len() as u32,
+        pbData: entropy.as_ptr() as *mut u8,
     };
     let mut out_blob = CRYPT_INTEGER_BLOB::default();
     let res = unsafe {
@@ -34,7 +35,7 @@ pub fn protect_obs_password(plain: &str) -> String {
     b64
 }
 
-pub fn unprotect_obs_password(enc_b64: &str) -> String {
+fn unprotect_with(enc_b64: &str, entropy: &[u8]) -> String {
     if enc_b64.is_empty() {
         return String::new();
     }
@@ -46,8 +47,8 @@ pub fn unprotect_obs_password(enc_b64: &str) -> String {
         pbData: bytes.as_ptr() as *mut u8,
     };
     let ent_blob = CRYPT_INTEGER_BLOB {
-        cbData: OBS_ENTROPY.len() as u32,
-        pbData: OBS_ENTROPY.as_ptr() as *mut u8,
+        cbData: entropy.len() as u32,
+        pbData: entropy.as_ptr() as *mut u8,
     };
     let mut out_blob = CRYPT_INTEGER_BLOB::default();
     let res = unsafe {
@@ -60,6 +61,22 @@ pub fn unprotect_obs_password(enc_b64: &str) -> String {
     let s = String::from_utf8_lossy(plain).into_owned();
     let _ = unsafe { LocalFree(Some(HLOCAL(out_blob.pbData as *mut _))) };
     s
+}
+
+pub fn protect_obs_password(plain: &str) -> String {
+    protect_with(plain, OBS_ENTROPY)
+}
+
+pub fn unprotect_obs_password(enc_b64: &str) -> String {
+    unprotect_with(enc_b64, OBS_ENTROPY)
+}
+
+pub fn protect_secret(plain: &str) -> String {
+    protect_with(plain, VAULT_ENTROPY)
+}
+
+pub fn unprotect_secret(enc_b64: &str) -> String {
+    unprotect_with(enc_b64, VAULT_ENTROPY)
 }
 
 #[cfg(test)]

@@ -2,6 +2,7 @@
 
 mod config_io;
 mod dpapi;
+mod importer;
 mod obs;
 mod rules;
 
@@ -308,6 +309,12 @@ fn pwstr_to_string(p: PWSTR) -> String {
 }
 
 fn main() {
+    std::panic::set_hook(Box::new(|info| {
+        let dir = config_io::app_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let msg = format!("{info}\n");
+        let _ = std::fs::write(dir.join("crash.log"), msg);
+    }));
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
