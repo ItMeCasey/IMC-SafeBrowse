@@ -85,13 +85,17 @@ pub fn detected_browsers() -> Vec<DetectedBrowser> {
             if !dir.is_dir() {
                 continue;
             }
-            let bm = dir.join("Bookmarks");
+            let bm = {
+                let p1 = dir.join("Bookmarks");
+                let p2 = dir.join("AccountBookmarks");
+                if p1.is_file() { Some(p1) } else if p2.is_file() { Some(p2) } else { None }
+            };
             let hi = dir.join("History");
             let wd = dir.join("Web Data");
-            if bm.is_file() || hi.is_file() || wd.is_file() {
+            if bm.is_some() || hi.is_file() || wd.is_file() {
                 out.push(DetectedBrowser {
                     name: name.to_string(),
-                    bookmarks: bm.is_file().then_some(bm),
+                    bookmarks: bm,
                     history: hi.is_file().then_some(hi),
                     web_data: wd.is_file().then_some(wd),
                     firefox_places: None,
@@ -139,9 +143,13 @@ pub fn import_chromium_autofill_terms(path: &std::path::Path) -> Result<Vec<Stri
     with_temp_db(path, |conn| {
         let mut terms: Vec<String> = Vec::new();
         let queries = [
-            // Newer Chromium (local_addresses_type_tokens: type 7=FULL_NAME, 9=EMAIL, 14=PHONE, 77=STREET_ADDRESS)
+            // Modern Chrome (130+ / 159): address_type_tokens (type 7=FULL_NAME, 9=EMAIL, 14=PHONE, 77=STREET_ADDRESS)
+            "SELECT value FROM address_type_tokens WHERE type IN (7,9,14,77) AND length(value) >= 2",
+            // Mid-generation Chromium
             "SELECT value FROM local_addresses_type_tokens WHERE type IN (7,9,14,77) AND length(value) >= 2",
             "SELECT value FROM contact_info_type_tokens WHERE type IN (7,9,14,77) AND length(value) >= 2",
+            // General form autofill entries for sensitive fields
+            "SELECT value FROM autofill WHERE length(value) >= 3 AND (lower(name) LIKE '%email%' OR lower(name) LIKE '%phone%' OR lower(name) LIKE '%tel%' OR lower(name) LIKE '%address%' OR lower(name) LIKE '%street%' OR lower(name) LIKE '%full%name%')",
             // Older Chromium tables (fallback; ignored if table doesn't exist)
             "SELECT full_name FROM autofill_profile_names WHERE length(full_name) >= 2",
             "SELECT email FROM autofill_profile_emails WHERE length(email) >= 2",
@@ -223,23 +231,6 @@ pub fn merge_history(into: &mut Vec<HistoryEntry>, incoming: Vec<HistoryEntry>) 
         }
     }
     added
-}
-
-/// Lists installed Chromium browsers whose default Bookmarks file exists.
-pub fn detected_bookmark_files() -> Vec<(String, PathBuf)> {
-    let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {
-        return Vec::new();
-    };
-    [
-        ("Chrome", "Google/Chrome/User Data/Default/Bookmarks"),
-        ("Edge", "Microsoft/Edge/User Data/Default/Bookmarks"),
-        ("Brave", "BraveSoftware/Brave-Browser/User Data/Default/Bookmarks"),
-        ("Vivaldi", "Vivaldi/User Data/Default/Bookmarks"),
-    ]
-    .iter()
-    .map(|(n, p)| (n.to_string(), local.join(p)))
-    .filter(|(_, p)| p.is_file())
-    .collect()
 }
 
 pub fn load_bookmarks() -> Vec<Bookmark> {
